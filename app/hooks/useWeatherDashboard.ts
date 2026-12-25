@@ -14,6 +14,7 @@ import {
   requestCurrentPosition,
 } from "../lib/geolocation";
 import { isAbortError } from "../lib/async";
+import { toTraditionalPlaces } from "../lib/placeNames";
 import { readWithFallback, writeWithFallback } from "../lib/storage";
 import {
   fetchAirQuality,
@@ -198,8 +199,10 @@ export function useWeatherDashboard(defaultQuery: string) {
       lastLocationRef.current = providedLocation ?? null;
 
       try {
-        const location =
-          providedLocation ?? (await searchLocation(trimmed, signal));
+        // 舊版快取的地名可能是簡體，重新載入時一併轉換。
+        const location = providedLocation
+          ? (await toTraditionalPlaces([providedLocation]))[0]
+          : await searchLocation(trimmed, signal);
         if (!isCurrent()) return;
         // Preserve the resolved city even if its forecast request fails.
         lastLocationRef.current = location;

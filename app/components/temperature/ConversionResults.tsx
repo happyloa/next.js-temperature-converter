@@ -1,9 +1,10 @@
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 
 import { formatTemperature } from "../../lib/format";
 import { ui } from "../../lib/uiStyles";
 import { cn } from "../../lib/utils";
 import type {
+  CopyStatus,
   TemperatureConversion,
   TemperatureScaleCode,
   ThermalMood,
@@ -12,7 +13,7 @@ import type {
 type ConversionResultsProps = {
   scale: TemperatureScaleCode;
   conversions: TemperatureConversion[];
-  copiedScale: TemperatureScaleCode | null;
+  copyStatus: CopyStatus | null;
   validationError: string | null;
   mood: ThermalMood;
   onCopy: (text: string, code: TemperatureScaleCode) => void | Promise<void>;
@@ -21,7 +22,7 @@ type ConversionResultsProps = {
 export function ConversionResults({
   scale,
   conversions,
-  copiedScale,
+  copyStatus,
   validationError,
   mood,
   onCopy,
@@ -29,9 +30,14 @@ export function ConversionResults({
   const resultSummary = conversions.length
     ? `轉換完成，共 ${conversions.length} 種溫標結果。`
     : (validationError ?? "等待有效的溫度輸入。");
-  const copiedConversion = copiedScale
-    ? conversions.find((conversion) => conversion.code === copiedScale)
-    : null;
+  const copiedConversion = conversions.find(
+    (conversion) => conversion.code === copyStatus?.code,
+  );
+  const copyMessage = !copiedConversion
+    ? ""
+    : copyStatus?.succeeded
+      ? `已複製${copiedConversion.label}結果。`
+      : `無法複製${copiedConversion.label}結果。`;
 
   return (
     <div className="mt-6 border-t border-edge-subtle pt-5">
@@ -50,7 +56,7 @@ export function ConversionResults({
         aria-live="polite"
         aria-atomic="true"
       >
-        {copiedConversion ? `已複製${copiedConversion.label}結果。` : ""}
+        {copyMessage}
       </div>
       {conversions.length ? (
         <ul className="mt-5 grid list-none grid-cols-1 gap-px border border-edge-subtle bg-edge-subtle sm:grid-cols-2 xl:grid-cols-3">
@@ -93,10 +99,12 @@ export function ConversionResults({
                 aria-label={`複製${conversion.label}結果`}
                 title={`複製${conversion.label}結果`}
               >
-                {copiedScale === conversion.code ? (
+                {copyStatus?.code !== conversion.code ? (
+                  <Copy className="h-4 w-4" aria-hidden />
+                ) : copyStatus.succeeded ? (
                   <Check className="h-4 w-4 text-accent-label" aria-hidden />
                 ) : (
-                  <Copy className="h-4 w-4" aria-hidden />
+                  <X className="h-4 w-4 text-error-ink" aria-hidden />
                 )}
               </button>
             </li>

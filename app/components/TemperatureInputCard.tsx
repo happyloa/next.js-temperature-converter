@@ -5,7 +5,7 @@ import { formatTemperature } from "../lib/format";
 import { TEMPERATURE_RANGE_OPTIONS } from "../lib/temperature";
 import { ui } from "../lib/uiStyles";
 import { cn } from "../lib/utils";
-import type { TemperatureScaleCode } from "../types/temperature";
+import type { CopyStatus, TemperatureScaleCode } from "../types/temperature";
 import { SegmentedControl } from "./SegmentedControl";
 import { ShareButton } from "./ShareButton";
 import { ConversionResults } from "./temperature/ConversionResults";
@@ -14,7 +14,7 @@ import { SolarComparison } from "./temperature/SolarComparison";
 
 type TemperatureInputCardProps = {
   converter: ReturnType<typeof useTemperatureConversion>;
-  copiedScale: TemperatureScaleCode | null;
+  copyStatus: CopyStatus | null;
   onCopy: (text: string, code: TemperatureScaleCode) => void | Promise<void>;
   onAddHistory: () => void;
 };
@@ -27,7 +27,7 @@ const RANGE_MODE_OPTIONS = TEMPERATURE_RANGE_OPTIONS.map((option) => ({
 
 export function TemperatureInputCard({
   converter,
-  copiedScale,
+  copyStatus,
   onCopy,
   onAddHistory,
 }: TemperatureInputCardProps) {
@@ -192,7 +192,7 @@ export function TemperatureInputCard({
       <ConversionResults
         scale={scale}
         conversions={conversions}
-        copiedScale={copiedScale}
+        copyStatus={copyStatus}
         validationError={validationError}
         mood={mood}
         onCopy={onCopy}

@@ -47,7 +47,11 @@ describe("weather presentation rules", () => {
     ["雪梨", "Sydney"],
     ["新北市", "New Taipei"],
     ["花蓮縣", "Hualien"],
-    ["南投", "南投"],
+    ["南投縣", "南投"],
+    ["沖繩縣", "Naha"],
+    ["豐原區", "Fengyuan"],
+    ["恆春鎮", "Hengchun"],
+    ["胡志明市", "Ho Chi Minh City"],
     ["Tokyo", "Tokyo"],
   ])("resolves the city name %s to %s", (query, expected) => {
     expect(resolveCityQuery(query)).toBe(expected);

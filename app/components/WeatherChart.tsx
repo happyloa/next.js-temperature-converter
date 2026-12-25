@@ -66,7 +66,7 @@ export const WeatherChart: FC<WeatherChartProps> = ({ data, unit = "°C" }) => {
           responsive
           style={{ width: "100%", height: "100%" }}
           data={data}
-          margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
+          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
         >
           <CartesianGrid
             strokeDasharray="3 3"
@@ -81,6 +81,7 @@ export const WeatherChart: FC<WeatherChartProps> = ({ data, unit = "°C" }) => {
             tickLine={{ stroke: colors.axisLine }}
           />
           <YAxis
+            width="auto"
             tick={{ fill: colors.axisText, fontSize: 13 }}
             axisLine={{ stroke: colors.axisLine }}
             tickLine={{ stroke: colors.axisLine }}

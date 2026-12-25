@@ -33,7 +33,10 @@ describe("UI accessibility feedback", () => {
     );
   });
 
-  it("announces the copied conversion to assistive technology", () => {
+  it.each([
+    [true, "已複製華氏 (°F)結果。"],
+    [false, "無法複製華氏 (°F)結果。"],
+  ])("announces a copy result (succeeded: %s)", (succeeded, message) => {
     render(
       <ConversionResults
         scale="celsius"
@@ -47,7 +50,7 @@ describe("UI accessibility feedback", () => {
             fromKelvin: vi.fn(),
           },
         ]}
-        copiedScale="fahrenheit"
+        copyStatus={{ code: "fahrenheit", succeeded }}
         validationError={null}
         mood={{ title: "舒適區間", description: "" }}
         onCopy={vi.fn()}
@@ -57,7 +60,7 @@ describe("UI accessibility feedback", () => {
     expect(
       screen
         .getAllByRole("status")
-        .some((status) => status.textContent === "已複製華氏 (°F)結果。"),
+        .some((status) => status.textContent === message),
     ).toBe(true);
   });
 

@@ -37,3 +37,9 @@ export type TemperatureRangeOption = {
   maxKelvin: number;
   stepCount: number;
 };
+
+/** 單筆結果的複製狀態。 */
+export type CopyStatus = {
+  code: TemperatureScaleCode;
+  succeeded: boolean;
+};

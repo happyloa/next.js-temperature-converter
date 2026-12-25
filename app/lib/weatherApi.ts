@@ -5,6 +5,7 @@
 
 import { isAbortError } from "./async";
 import { isFiniteNumber, isRecord } from "./guards";
+import { getSearchNames, toTraditionalPlaces } from "./placeNames";
 import { resolveCityQuery } from "./weather";
 
 export type GeoApiLocation = {
@@ -18,6 +19,7 @@ export type GeoApiLocation = {
   admin1?: string;
   admin2?: string;
   admin3?: string;
+  population?: number;
 };
 
 export type ForecastApiResponse = {
@@ -74,6 +76,8 @@ export type AirQualityApiResponse = {
 
 const API_TIMEOUT_MS = 10_000;
 const MAX_GET_ATTEMPTS = 2;
+const MIN_MERGED_RESULTS = 5;
+const TAIWAN_PLACE_WEIGHT = 200_000;
 const RETRY_DELAY_MS = 300;
 const GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_ENDPOINT = "https://api.open-meteo.com/v1/forecast";
@@ -139,7 +143,8 @@ const isGeoApiLocation = (value: unknown): value is GeoApiLocation => {
     isOptionalString(value.country_code) &&
     isOptionalString(value.admin1) &&
     isOptionalString(value.admin2) &&
-    isOptionalString(value.admin3)
+    isOptionalString(value.admin3) &&
+    isOptionalNumber(value.population)
   );
 };
 
@@ -162,7 +167,7 @@ const getCountryName = (code: string | undefined): string | undefined => {
 const getPrimaryName = (name: string | undefined): string | undefined =>
   name?.split(" or ")[0];
 
-/** API 的中文結果以簡體為主，國名改用瀏覽器內建的繁體中文名稱。 */
+/** 國名改用瀏覽器內建的台灣用語，例如義大利、澳洲。 */
 const localizeLocation = (location: GeoApiLocation): GeoApiLocation => ({
   ...location,
   country: getCountryName(location.country_code) ?? location.country,
@@ -365,10 +370,54 @@ export async function searchLocations(
   const normalizedQuery = query.trim().slice(0, 100);
   if (!normalizedQuery) return [];
 
+  const limit = Math.min(Math.max(Math.trunc(count), 1), 10);
+  const names = await getSearchNames(resolveCityQuery(normalizedQuery));
+  if (names.length === 1) {
+    return toTraditionalPlaces(await requestLocations(names[0], limit, signal));
+  }
+
+  // 「墨爾本」只會找到佛羅里達州的同名小鎮，「墨尔本」才是澳洲的城市，
+  // 因此合併各種寫法的結果，並以規模較大的地點優先。
+  const responses = await Promise.allSettled(
+    names.map((name) =>
+      requestLocations(name, Math.max(limit, MIN_MERGED_RESULTS), signal),
+    ),
+  );
+  signal?.throwIfAborted();
+  const results = responses.flatMap((response) =>
+    response.status === "fulfilled" ? response.value : [],
+  );
+  const failure = responses.find((response) => response.status === "rejected");
+  if (!results.length && failure) throw failure.reason;
+
+  const uniqueLocations = new Map(
+    results.map((location) => [
+      location.id ?? `${location.latitude},${location.longitude}`,
+      location,
+    ]),
+  );
+  return toTraditionalPlaces(
+    [...uniqueLocations.values()]
+      .sort((a, b) => getPlaceWeight(b) - getPlaceWeight(a))
+      .slice(0, limit),
+  );
+}
+
+/** 台灣鄉鎮多半沒有人口資料，給予基本權重以免排在國外的同名地點之後。 */
+const getPlaceWeight = ({ country_code, population = 0 }: GeoApiLocation) =>
+  country_code === "TW"
+    ? Math.max(population, TAIWAN_PLACE_WEIGHT)
+    : population;
+
+async function requestLocations(
+  name: string,
+  count: number,
+  signal?: AbortSignal,
+): Promise<GeoApiLocation[]> {
   const url = new URL(GEOCODING_ENDPOINT);
   url.search = new URLSearchParams({
-    name: resolveCityQuery(normalizedQuery),
-    count: `${Math.min(Math.max(Math.trunc(count), 1), 10)}`,
+    name,
+    count: `${count}`,
     language: "zh",
     format: "json",
   }).toString();
@@ -379,10 +428,13 @@ export async function searchLocations(
     signal,
   );
   if (!isRecord(data) || data.results === undefined) return [];
-  if (!Array.isArray(data.results) || !data.results.every(isGeoApiLocation)) {
+  // 略過個別無效的項目，例如舊瀏覽器不認得的新時區，不讓整次搜尋失敗。
+  const items = Array.isArray(data.results) ? data.results : [data.results];
+  const locations = items.filter(isGeoApiLocation);
+  if (items.length && !locations.length) {
     throw new WeatherApiError("地理定位服務回傳了無效資料，請稍後再試。");
   }
-  return data.results.map(localizeLocation);
+  return locations.map(localizeLocation);
 }
 
 /** 取得目前天氣與指定天數的每日預報。 */

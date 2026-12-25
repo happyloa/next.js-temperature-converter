@@ -216,4 +216,83 @@ describe("weather API client", () => {
     });
     expect(unknown.country).toBe("Fallback");
   });
+
+  it("merges both spellings of a Chinese name and prefers larger places", async () => {
+    const place = (id: number, name: string, population?: number) => ({
+      id,
+      name,
+      latitude: id,
+      longitude: id,
+      population,
+    });
+    mockFetch.mockImplementation(async (input) => {
+      const name = new URL(`${input}`).searchParams.get("name");
+      return response({
+        results:
+          name === "墨爾本"
+            ? [place(1, "墨爾本", 84_678), place(3, "墨爾本村")]
+            : [place(2, "墨尔本", 5_435_590), place(1, "墨爾本", 84_678)],
+      });
+    });
+
+    const results = await searchLocations("墨爾本", 5);
+
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(results.map(({ id, name }) => [id, name])).toEqual([
+      [2, "墨爾本"],
+      [1, "墨爾本"],
+      [3, "墨爾本村"],
+    ]);
+    await expect(searchLocation("墨爾本")).resolves.toMatchObject({ id: 2 });
+  });
+
+  it("keeps Taiwanese places without population data ahead of namesakes", async () => {
+    const place = (id: number, country_code: string, population?: number) => ({
+      id,
+      name: "寶山",
+      latitude: id,
+      longitude: id,
+      country_code,
+      population,
+    });
+    mockFetch.mockImplementation(async () =>
+      response({
+        results: [place(1, "CN", 60_000), place(2, "TW"), place(3, "CN")],
+      }),
+    );
+
+    await expect(searchLocation("寶山")).resolves.toMatchObject({ id: 2 });
+  });
+
+  it("keeps the results of one spelling when another request fails", async () => {
+    mockFetch.mockImplementation(async (input) => {
+      const name = new URL(`${input}`).searchParams.get("name");
+      return name === "聖地牙哥"
+        ? response({
+            results: [{ name: "聖地牙哥", latitude: 32.7, longitude: -117.2 }],
+          })
+        : response({}, false, 429);
+    });
+
+    await expect(searchLocation("聖地牙哥")).resolves.toMatchObject({
+      name: "聖地牙哥",
+    });
+
+    mockFetch.mockImplementation(async () => response({}, false, 429));
+    await expect(searchLocation("聖地牙哥")).rejects.toThrow("頻繁");
+  });
+
+  it("skips an invalid location without discarding the others", async () => {
+    mockFetch.mockResolvedValueOnce(
+      response({
+        results: [
+          { name: "A", latitude: 1, longitude: 1, timezone: "Not/AZone" },
+          { name: "B", latitude: 2, longitude: 2 },
+        ],
+      }),
+    );
+
+    const results = await searchLocations("Test");
+    expect(results.map(({ name }) => name)).toEqual(["B"]);
+  });
 });

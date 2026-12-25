@@ -6,7 +6,7 @@ import { useTransientState } from "../hooks/useTransientState";
 import { copyText } from "../lib/clipboard";
 import { TEMPERATURE_PRESETS } from "../lib/temperature";
 import { ui } from "../lib/uiStyles";
-import type { TemperatureScaleCode } from "../types/temperature";
+import type { CopyStatus, TemperatureScaleCode } from "../types/temperature";
 import { HeroSection } from "./HeroSection";
 import { HistorySection } from "./HistorySection";
 import { InsightsSection } from "./InsightsSection";
@@ -15,8 +15,10 @@ import { TemperatureInputCard } from "./TemperatureInputCard";
 export function TemperatureStudioClient() {
   const converter = useTemperatureConversion();
   const { history, addHistoryEntry, clearHistory } = useHistoryStore();
-  const [copiedScale, showCopiedScale] =
-    useTransientState<TemperatureScaleCode | null>(null, 1800);
+  const [copyStatus, showCopyStatus] = useTransientState<CopyStatus | null>(
+    null,
+    1800,
+  );
 
   const handleAddHistory = () => {
     const now = new Date();
@@ -30,9 +32,10 @@ export function TemperatureStudioClient() {
   const handleCopy = async (text: string, code: TemperatureScaleCode) => {
     try {
       await copyText(text);
-      showCopiedScale(code);
+      showCopyStatus({ code, succeeded: true });
     } catch (error) {
       console.error("Failed to copy", error);
+      showCopyStatus({ code, succeeded: false });
     }
   };
 
@@ -48,7 +51,7 @@ export function TemperatureStudioClient() {
           <TemperatureInputCard
             converter={converter}
             onAddHistory={handleAddHistory}
-            copiedScale={copiedScale}
+            copyStatus={copyStatus}
             onCopy={handleCopy}
           />
 

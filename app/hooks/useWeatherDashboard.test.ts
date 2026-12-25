@@ -177,6 +177,26 @@ describe("useWeatherDashboard", () => {
     expect(result.current.weatherData?.administrative).toEqual(["Taipei City"]);
   });
 
+  it("converts simplified place names from an older cache when refreshing", async () => {
+    const cachedData = buildWeatherData(
+      { ...taipei, name: "纽约市", country: "美國", admin1: "纽约州" },
+      createForecast(),
+      null,
+      { fetchedAt: new Date(0).toISOString() },
+    );
+    localStorage.setItem(
+      "weather-dashboard-state",
+      JSON.stringify({ query: "New York", data: cachedData, forecastDays: 7 }),
+    );
+
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+
+    await waitFor(() =>
+      expect(result.current.weatherData?.location).toBe("紐約市 · 美國"),
+    );
+    expect(result.current.weatherData?.administrative).toEqual(["紐約州"]);
+  });
+
   it("retries a failed selected-city forecast at its original coordinates", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { result } = renderHook(() => useWeatherDashboard("Taipei"));
