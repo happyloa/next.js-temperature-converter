@@ -1,4 +1,4 @@
-export type StorageName = "local" | "session";
+type StorageName = "local" | "session";
 
 type NamedStorage = { name: StorageName; storage: Storage };
 

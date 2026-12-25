@@ -13,7 +13,7 @@ import { formatTemperature } from "./format";
 /**
  * 物理常數：絕對零度（單位：K）。
  */
-export const ABSOLUTE_ZERO_K = 0;
+const ABSOLUTE_ZERO_K = 0;
 
 /**
  * 物理常數：太陽表面溫度（單位：K），作為滑桿與視覺化的上限參考。

@@ -32,7 +32,7 @@ const WEATHER_CODE_MAP: Record<number, string> = {
   99: "強雷陣雨伴隨冰雹",
 };
 
-export type WeatherPreset = {
+type WeatherPreset = {
   label: string;
   query: string;
 };
@@ -256,7 +256,7 @@ export const getUvLevel = (value: number): WeatherLevel => {
   return { label: "極高", tone: "danger", guidance: "應避免中午時段曝曬" };
 };
 
-export type WeatherIconKind =
+type WeatherIconKind =
   "clear" | "partly-cloudy" | "cloudy" | "fog" | "rain" | "snow" | "storm";
 
 export const getWeatherIconKind = (code: number): WeatherIconKind => {
