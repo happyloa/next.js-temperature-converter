@@ -56,4 +56,25 @@ describe("WeatherSearch keyboard interaction", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(props.onSuggestionSelect).not.toHaveBeenCalled();
   });
+
+  it("keeps the typed text when Escape closes the suggestions", () => {
+    const props = makeProps();
+    const { rerender } = render(<WeatherSearch {...props} />);
+    const input = screen.getByRole("combobox", { name: "搜尋全球城市" });
+
+    // fireEvent returns false when the default action was prevented.
+    expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(false);
+    expect(props.setSuggestionsOpen).toHaveBeenCalledWith(false);
+
+    rerender(<WeatherSearch {...props} suggestionsOpen={false} />);
+    expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(true);
+  });
+
+  it("shows the selected city in the additional city list", () => {
+    render(<WeatherSearch {...makeProps()} query="Seoul" />);
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "更多常用城市" })
+        .value,
+    ).toBe("Seoul");
+  });
 });

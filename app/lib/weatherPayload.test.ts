@@ -193,4 +193,12 @@ describe("weather payload", () => {
       }),
     ).toBeNull();
   });
+
+  it("does not repeat the country for city states", () => {
+    const location = { latitude: 1.29, longitude: 103.85, name: "新加坡" };
+    expect(
+      buildWeatherData({ ...location, country: "新加坡" }, forecast, null)
+        .location,
+    ).toBe("新加坡");
+  });
 });

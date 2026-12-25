@@ -49,4 +49,10 @@ describe("format helpers", () => {
     ]);
     expect(date.getHours()).toBe(0);
   });
+
+  it("never shows a negative zero", () => {
+    expect(formatTemperature(-0)).toBe("0");
+    expect(formatTemperature(-0.004)).toBe("0");
+    expect(formatTemperature(-5.5)).toBe("-5.5");
+  });
 });

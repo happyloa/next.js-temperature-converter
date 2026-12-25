@@ -95,4 +95,49 @@ describe("useTemperatureConversion", () => {
     expect(result.current.rawInput).toBe("25");
     expect(result.current.rangeMode).toBe("daily");
   });
+
+  it.each([
+    ["celsius", "-0.5", "fahrenheit"],
+    ["fahrenheit", "212.01", "celsius"],
+  ] as const)(
+    "restores the typed %s value %s after visiting another scale",
+    (scale, input, other) => {
+      const { result } = renderHook(() => useTemperatureConversion(scale));
+
+      act(() => result.current.handleRawInputChange(input));
+      act(() => result.current.handleScaleChange(other));
+      act(() => result.current.handleScaleChange(scale));
+
+      expect(result.current.rawInput).toBe(input);
+    },
+  );
+
+  it("does not report an error while a negative number is being typed", () => {
+    const { result } = renderHook(() => useTemperatureConversion());
+
+    for (const partial of ["-", ".", "-."]) {
+      act(() => result.current.handleRawInputChange(partial));
+      expect(result.current.rawInput).toBe(partial);
+      expect(result.current.validationError).toBeNull();
+      expect(result.current.canAddHistory).toBe(false);
+    }
+  });
+
+  it("toggles the sign for keypads without a minus key", () => {
+    const { result } = renderHook(() => useTemperatureConversion());
+
+    act(() => result.current.handleToggleSign());
+    expect(result.current.rawInput).toBe("-25");
+    act(() => result.current.handleToggleSign());
+    expect(result.current.rawInput).toBe("25");
+  });
+
+  it("accepts pasted results only when the unit matches", () => {
+    const { result } = renderHook(() => useTemperatureConversion());
+
+    act(() => result.current.handleRawInputChange("1,234.57 °C"));
+    expect(result.current.rawInput).toBe("1234.57");
+    act(() => result.current.handleRawInputChange("77 °F"));
+    expect(result.current.rawInput).toBe("1234.57");
+  });
 });

@@ -152,6 +152,7 @@ describe("useWeatherDashboard", () => {
 
     expect(result.current.weatherData?.location).toBe("Taipei · Taiwan");
     expect(result.current.weatherStale).toBe(false);
+    expect(result.current.weatherLoading).toBe(false);
     expect(mockSearchLocation).not.toHaveBeenCalled();
     expect(mockFetchForecast).not.toHaveBeenCalled();
 
@@ -625,5 +626,129 @@ describe("useWeatherDashboard", () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it.each(["before", "after"] as const)(
+    "keeps air quality that arrives %s a pending range change completes",
+    async (order) => {
+      let resolveAirQuality: (value: AirQualityApiResponse) => void = () =>
+        undefined;
+      mockFetchAirQuality.mockImplementationOnce(
+        () => new Promise((resolve) => (resolveAirQuality = resolve)),
+      );
+      const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+      await waitFor(() => expect(result.current.weatherData).not.toBeNull());
+      const airQualitySignal = mockFetchAirQuality.mock.calls[0][2];
+
+      let resolveForecast: (value: ForecastApiResponse) => void = () =>
+        undefined;
+      mockFetchForecast.mockImplementationOnce(
+        () => new Promise((resolve) => (resolveForecast = resolve)),
+      );
+      act(() => void result.current.setForecastDays(14));
+      const settle = [
+        async () => resolveAirQuality(airQuality),
+        async () => resolveForecast(createForecast(14)),
+      ];
+      if (order === "after") settle.reverse();
+      for (const step of settle) await act(step);
+
+      expect(airQualitySignal?.aborted).toBe(false);
+      expect(result.current.weatherData?.airQuality?.aqi).toBe(42);
+      expect(result.current.weatherData?.dailyForecast).toHaveLength(14);
+      expect(result.current.forecastDays).toBe(14);
+      expect(
+        JSON.parse(localStorage.getItem("weather-dashboard-state") ?? "null"),
+      ).toMatchObject({ forecastDays: 14, data: { airQuality: { aqi: 42 } } });
+    },
+  );
+
+  it("keeps loading air quality while the user types", async () => {
+    let resolveAirQuality: (value: AirQualityApiResponse) => void = () =>
+      undefined;
+    mockFetchAirQuality.mockImplementationOnce(
+      () => new Promise((resolve) => (resolveAirQuality = resolve)),
+    );
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+    await waitFor(() => expect(result.current.weatherData).not.toBeNull());
+
+    act(() => result.current.handleWeatherQueryChange("T"));
+    await act(async () => resolveAirQuality(airQuality));
+
+    expect(result.current.weatherData?.airQuality?.aqi).toBe(42);
+    expect(result.current.weatherQuery).toBe("T");
+  });
+
+  it("discards air quality of the previous city", async () => {
+    let resolveAirQuality: (value: AirQualityApiResponse) => void = () =>
+      undefined;
+    mockFetchAirQuality.mockImplementationOnce(
+      () => new Promise((resolve) => (resolveAirQuality = resolve)),
+    );
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+    await waitFor(() => expect(result.current.weatherData).not.toBeNull());
+    act(() => result.current.handleSuggestionSelect(tokyo));
+    await waitFor(() =>
+      expect(result.current.weatherData?.location).toBe("Tokyo · Japan"),
+    );
+
+    await act(async () => resolveAirQuality(airQuality));
+
+    expect(result.current.weatherData?.airQuality).toBeNull();
+  });
+
+  it("retries the forecast range that failed", async () => {
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+    await waitFor(() => expect(result.current.weatherData).not.toBeNull());
+    mockFetchForecast.mockRejectedValueOnce(new Error("offline"));
+    await act(() => result.current.setForecastDays(14));
+    expect(result.current.weatherError).not.toBeNull();
+
+    mockFetchForecast.mockResolvedValueOnce(createForecast(14));
+    act(() => result.current.retryWeather());
+
+    await waitFor(() => expect(result.current.forecastDays).toBe(14));
+    expect(result.current.weatherError).toBeNull();
+    expect(mockSearchLocation).toHaveBeenCalledOnce();
+  });
+
+  it("requests the position again when retrying a failed geolocation", async () => {
+    const getCurrentPosition = vi
+      .fn()
+      .mockImplementation((_resolve, reject: PositionErrorCallback) =>
+        reject({ code: 3 } as GeolocationPositionError),
+      );
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+    await waitFor(() => expect(result.current.weatherData).not.toBeNull());
+    await act(() => result.current.handleGeolocate());
+    expect(result.current.weatherError).toContain("逾時");
+
+    await act(async () => result.current.retryWeather());
+
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+    expect(mockFetchForecast).toHaveBeenCalledOnce();
+  });
+
+  it("marks data as stale only once the cache lifetime has passed", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.weatherData).not.toBeNull();
+    expect(result.current.weatherStatus).toContain("已更新");
+
+    mockFetchForecast.mockRejectedValueOnce(new Error("offline"));
+    act(() => result.current.handleWeatherPreset("Tokyo"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.weatherError).not.toBeNull();
+    expect(result.current.weatherStale).toBe(false);
+    expect(result.current.weatherStatus).toBe("");
+
+    await act(() => vi.advanceTimersByTimeAsync(WEATHER_CACHE_TTL_MS));
+    expect(result.current.weatherStale).toBe(true);
   });
 });

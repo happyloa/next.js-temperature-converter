@@ -47,7 +47,8 @@ export function WeatherMetrics({ data }: { data: WeatherData }) {
       icon: Gauge,
     },
     {
-      label: "過去一小時降水",
+      // API 的 current 降水量是前 15 分鐘（interval: 900 秒）的累計。
+      label: "過去 15 分鐘降水",
       value: formatOptionalMetric(data.precipitation, data.precipitationUnit),
       note: "雨、雪與陣雨總和",
       icon: Umbrella,

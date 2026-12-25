@@ -180,4 +180,40 @@ describe("weather API client", () => {
       "aborted",
     );
   });
+
+  it("searches known Chinese names in English and localizes the result", async () => {
+    mockFetch.mockResolvedValueOnce(
+      response({
+        results: [
+          {
+            name: "台北市",
+            latitude: 25.05,
+            longitude: 121.53,
+            country: "台湾",
+            country_code: "TW",
+            admin1: "臺灣省 or 台灣省",
+            admin2: "臺北市",
+          },
+          {
+            name: "Nowhere",
+            latitude: 0,
+            longitude: 0,
+            country: "Fallback",
+            country_code: "invalid-code",
+          },
+        ],
+      }),
+    );
+
+    const [taipei, unknown] = await searchLocations("臺北");
+
+    const url = new URL(`${mockFetch.mock.calls[0][0]}`);
+    expect(url.searchParams.get("name")).toBe("Taipei");
+    expect(taipei).toMatchObject({
+      country: "台灣",
+      admin1: "臺灣省",
+      admin2: "臺北市",
+    });
+    expect(unknown.country).toBe("Fallback");
+  });
 });

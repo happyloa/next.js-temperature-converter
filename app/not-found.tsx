@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusPage } from "./components/StatusPage";
 import { ui } from "./lib/uiStyles";
 import { cn } from "./lib/utils";
+
+export const metadata: Metadata = {
+  title: { absolute: "找不到這個頁面 | 溫度工作室" },
+  alternates: { canonical: null },
+  robots: { index: false },
+};
 
 export default function NotFound() {
   return (

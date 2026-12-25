@@ -54,4 +54,18 @@ describe("UI utilities", () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("leaves browser shortcuts such as Alt+ArrowLeft alone", () => {
+    const onChange = vi.fn();
+    const preventDefault = vi.fn();
+    handleRadioGroupKeyDown(
+      { key: "ArrowLeft", altKey: true, preventDefault } as never,
+      [7, 14],
+      7,
+      onChange,
+    );
+
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

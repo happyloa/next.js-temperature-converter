@@ -1,4 +1,4 @@
-import { Plus, RotateCcw } from "lucide-react";
+import { Diff, Plus, RotateCcw } from "lucide-react";
 
 import type { useTemperatureConversion } from "../hooks/useTemperatureConversion";
 import { formatTemperature } from "../lib/format";
@@ -49,6 +49,7 @@ export function TemperatureInputCard({
     canAddHistory,
     handleScaleChange,
     handleRawInputChange,
+    handleToggleSign,
     handleSliderChange,
     handleReset,
   } = converter;
@@ -104,8 +105,22 @@ export function TemperatureInputCard({
       <ScaleSelector activeScale={scale} onScaleChange={handleScaleChange} />
 
       <div className="mt-7">
-        <label className="block min-w-0">
-          <span className={ui.fieldLabel}>輸入數值</span>
+        <div className={ui.headingRow}>
+          <label htmlFor="temperature-input" className={ui.fieldLabel}>
+            輸入數值
+          </label>
+          {/* iOS 的小數鍵盤沒有負號鍵。 */}
+          <button
+            type="button"
+            onClick={handleToggleSign}
+            className={ui.iconButton}
+            aria-label="切換正負號"
+            title="切換正負號"
+          >
+            <Diff className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <label htmlFor="temperature-input" className="block min-w-0">
           <span
             className={cn(
               "mt-2 flex min-h-28 w-full min-w-0 items-baseline gap-3 border-b-2 bg-surface-medium px-4 py-5 focus-within:border-accent-label sm:px-5",
@@ -113,6 +128,7 @@ export function TemperatureInputCard({
             )}
           >
             <input
+              id="temperature-input"
               type="text"
               inputMode="decimal"
               value={rawInput}

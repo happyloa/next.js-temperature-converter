@@ -23,7 +23,7 @@ export const ui = {
   rangeControl:
     "inline-flex shrink-0 gap-px border border-edge-subtle bg-edge-subtle max-[760px]:w-full",
   rangeButton:
-    "min-h-10 px-3 py-1 text-xs font-bold transition-[border-color] max-[760px]:min-w-0 max-[760px]:flex-1",
+    "min-h-10 px-3 py-1 text-xs font-bold transition-[border-color] aria-disabled:cursor-not-allowed max-[760px]:min-w-0 max-[760px]:flex-1",
   rangeButtonActive: "bg-ink-strong text-canvas",
   count:
     "shrink-0 border-l border-edge-subtle pl-3 text-xs font-bold text-ink-subtle",

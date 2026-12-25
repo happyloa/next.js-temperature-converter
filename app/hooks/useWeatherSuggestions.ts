@@ -14,11 +14,7 @@ type SuggestionState = {
   loading: boolean;
 };
 
-export function useWeatherSuggestions(
-  query: string,
-  committedQuery: string,
-  enabled: boolean,
-) {
+export function useWeatherSuggestions(query: string, enabled: boolean) {
   const [state, setState] = useState<SuggestionState>({
     query: "",
     items: [],
@@ -27,8 +23,7 @@ export function useWeatherSuggestions(
   const [openRequested, setOpenRequested] = useState(false);
   const shouldOpenRef = useRef(false);
   const trimmed = query.trim();
-  const canSearch =
-    enabled && trimmed.length >= 2 && trimmed !== committedQuery;
+  const canSearch = enabled && trimmed.length >= 2;
   const suggestions = canSearch && state.query === trimmed ? state.items : [];
   const suggestionsLoading =
     canSearch && state.query === trimmed && state.loading;

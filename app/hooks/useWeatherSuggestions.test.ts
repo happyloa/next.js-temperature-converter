@@ -42,7 +42,7 @@ describe("useWeatherSuggestions", () => {
       const osaka = { ...tokyo, name: "Osaka", latitude: 34.69 };
       mockSearchLocations.mockResolvedValueOnce([osaka]);
       const { result, rerender } = renderHook(
-        ({ query }) => useWeatherSuggestions(query, "Taipei", true),
+        ({ query }) => useWeatherSuggestions(query, true),
         { initialProps: { query: "Tokyo" } },
       );
       await act(() => vi.advanceTimersByTimeAsync(350));
@@ -61,25 +61,17 @@ describe("useWeatherSuggestions", () => {
     },
   );
 
-  it("ignores short and already committed queries", async () => {
-    const { result, rerender } = renderHook(
-      ({ query, committed }) => useWeatherSuggestions(query, committed, true),
-      { initialProps: { query: "T", committed: "Taipei" } },
-    );
+  it("ignores queries that are too short", async () => {
+    const { result } = renderHook(() => useWeatherSuggestions("T", true));
 
     await act(() => vi.runAllTimersAsync());
     expect(mockSearchLocations).not.toHaveBeenCalled();
-
-    rerender({ query: "Taipei", committed: "Taipei" });
-    await act(() => vi.runAllTimersAsync());
     expect(result.current.suggestions).toEqual([]);
     expect(result.current.suggestionsOpen).toBe(false);
   });
 
   it("debounces searches and opens matching suggestions", async () => {
-    const { result } = renderHook(() =>
-      useWeatherSuggestions("Tokyo", "Taipei", true),
-    );
+    const { result } = renderHook(() => useWeatherSuggestions("Tokyo", true));
 
     await act(() => vi.advanceTimersByTimeAsync(349));
     expect(mockSearchLocations).not.toHaveBeenCalled();
@@ -97,13 +89,13 @@ describe("useWeatherSuggestions", () => {
 
   it("closes stale results after the query is committed", async () => {
     const { result, rerender } = renderHook(
-      ({ committed }) => useWeatherSuggestions("Tokyo", committed, true),
-      { initialProps: { committed: "Taipei" } },
+      ({ enabled }) => useWeatherSuggestions("Tokyo", enabled),
+      { initialProps: { enabled: true } },
     );
     await act(() => vi.advanceTimersByTimeAsync(350));
     expect(result.current.suggestionsOpen).toBe(true);
 
-    rerender({ committed: "Tokyo" });
+    rerender({ enabled: false });
     await act(async () => undefined);
 
     expect(result.current.suggestions).toEqual([]);
@@ -112,9 +104,7 @@ describe("useWeatherSuggestions", () => {
 
   it("keeps empty results closed", async () => {
     mockSearchLocations.mockResolvedValueOnce([]);
-    const { result } = renderHook(() =>
-      useWeatherSuggestions("Missing", "Taipei", true),
-    );
+    const { result } = renderHook(() => useWeatherSuggestions("Missing", true));
 
     await act(() => vi.advanceTimersByTimeAsync(350));
 
@@ -130,9 +120,7 @@ describe("useWeatherSuggestions", () => {
           resolveRequest = resolve;
         }),
     );
-    const { result } = renderHook(() =>
-      useWeatherSuggestions("Tokyo", "Taipei", true),
-    );
+    const { result } = renderHook(() => useWeatherSuggestions("Tokyo", true));
     await act(() => vi.advanceTimersByTimeAsync(350));
 
     act(() => result.current.setSuggestionsOpen(false));
@@ -147,7 +135,7 @@ describe("useWeatherSuggestions", () => {
 
   it("clears old suggestions as soon as the query changes", async () => {
     const { result, rerender } = renderHook(
-      ({ query }) => useWeatherSuggestions(query, "Taipei", true),
+      ({ query }) => useWeatherSuggestions(query, true),
       { initialProps: { query: "Tokyo" } },
     );
     await act(() => vi.advanceTimersByTimeAsync(350));
@@ -164,9 +152,7 @@ describe("useWeatherSuggestions", () => {
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
     mockSearchLocations.mockRejectedValueOnce(new Error("offline"));
-    const { result } = renderHook(() =>
-      useWeatherSuggestions("Tokyo", "Taipei", true),
-    );
+    const { result } = renderHook(() => useWeatherSuggestions("Tokyo", true));
 
     await act(() => vi.advanceTimersByTimeAsync(350));
 
@@ -191,7 +177,7 @@ describe("useWeatherSuggestions", () => {
         }),
     );
     const { rerender } = renderHook(
-      ({ query }) => useWeatherSuggestions(query, "Taipei", true),
+      ({ query }) => useWeatherSuggestions(query, true),
       { initialProps: { query: "Tokyo" } },
     );
 
@@ -203,7 +189,7 @@ describe("useWeatherSuggestions", () => {
 
   it("does not search when the query was changed programmatically", async () => {
     const { result } = renderHook(() =>
-      useWeatherSuggestions("Kaohsiung", "Taipei", false),
+      useWeatherSuggestions("Kaohsiung", false),
     );
 
     await act(() => vi.runAllTimersAsync());

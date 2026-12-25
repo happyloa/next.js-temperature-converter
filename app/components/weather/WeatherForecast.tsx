@@ -112,29 +112,32 @@ export function WeatherForecast({
         )}
       </div>
 
-      <table className="sr-only">
-        <caption>未來 {days} 天每日高低溫</caption>
-        <thead>
-          <tr>
-            <th>日期</th>
-            <th>最高溫</th>
-            <th>最低溫</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((day) => (
-            <tr key={day.date}>
-              <td>{formatForecastDate(day.date)}</td>
-              <td>
-                {day.high} {unit}
-              </td>
-              <td>
-                {day.low} {unit}
-              </td>
+      {/* 表格會忽略 sr-only 的高度限制而撐高頁面，因此由外層隱藏。 */}
+      <div className="sr-only">
+        <table>
+          <caption>未來 {days} 天每日高低溫</caption>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>最高溫</th>
+              <th>最低溫</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((day) => (
+              <tr key={day.date}>
+                <td>{formatForecastDate(day.date)}</td>
+                <td>
+                  {day.high} {unit}
+                </td>
+                <td>
+                  {day.low} {unit}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

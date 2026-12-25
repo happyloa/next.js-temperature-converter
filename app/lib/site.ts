@@ -9,3 +9,10 @@ export const resolveSiteUrl = (value: string | undefined): string => {
 };
 
 export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+
+/** 頁面的 openGraph 會整個取代 layout 的設定，因此共用欄位需在每頁展開。 */
+export const SHARED_OPEN_GRAPH = {
+  type: "website",
+  locale: "zh_TW",
+  siteName: "溫度工作室",
+} as const;

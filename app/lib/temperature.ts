@@ -119,6 +119,26 @@ export const TEMPERATURE_PRESETS: TemperaturePreset[] = [
 export const decimalPattern = /^-?\d*(\.\d*)?$/;
 
 /**
+ * 將貼上的文字整理成 decimalPattern 可接受的格式：全形字元、Unicode 負號、
+ * 千分位，以及與目前溫標相同的單位。其他單位刻意保留，讓輸入被拒絕而非誤換算。
+ */
+export const normalizeNumericInput = (text: string, symbol: string): string => {
+  // 不用 NFKC：它會把 10² 變成 102。
+  let value = text
+    .replace(/[\uFF01-\uFF5E]/g, (char) =>
+      String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+    )
+    .replace(/\u2212/g, "-")
+    .replace(/℃/g, "°C")
+    .replace(/℉/g, "°F")
+    .trim();
+  if (value.endsWith(symbol)) value = value.slice(0, -symbol.length).trimEnd();
+  return /^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(value)
+    ? value.replaceAll(",", "")
+    : value;
+};
+
+/**
  * 取得指定代碼的溫標設定。
  */
 export const getScale = (code: TemperatureScaleCode): TemperatureScale => {
@@ -258,6 +278,13 @@ export const getThermalInsights = (
 };
 
 /**
+ * 去除浮點誤差（例如 212°F 得到 100.00000000000006），避免情境分界誤判
+ * 與匯出雜訊；加 0 可將 -0 轉為 0。
+ */
+const removeFloatNoise = (value: number): number =>
+  Number(value.toFixed(10)) + 0;
+
+/**
  * 透過 Kelvin 做中間值，將任意溫標轉換為完整清單。
  */
 export const createConversions = (
@@ -269,6 +296,8 @@ export const createConversions = (
   return TEMPERATURE_SCALES.map((targetScale) => ({
     ...targetScale,
     result:
-      targetScale.code === scale.code ? value : targetScale.fromKelvin(kelvin),
+      targetScale.code === scale.code
+        ? value
+        : removeFloatNoise(targetScale.fromKelvin(kelvin)),
   }));
 };

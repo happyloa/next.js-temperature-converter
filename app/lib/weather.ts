@@ -9,7 +9,7 @@ const WEATHER_CODE_MAP: Record<number, string> = {
   45: "有霧",
   48: "霧凇",
   51: "毛毛雨",
-  53: "間歇性小雨",
+  53: "中等毛毛雨",
   55: "毛毛雨偏強",
   56: "凍毛毛雨",
   57: "凍毛毛雨偏強",
@@ -21,13 +21,13 @@ const WEATHER_CODE_MAP: Record<number, string> = {
   71: "小雪",
   73: "中雪",
   75: "大雪",
-  77: "霰或冰珠",
+  77: "雪粒",
   80: "短暫小陣雨",
   81: "短暫中陣雨",
   82: "短暫強陣雨",
   85: "短暫小陣雪",
   86: "短暫強陣雪",
-  95: "可能打雷",
+  95: "雷雨",
   96: "雷陣雨伴隨冰雹",
   99: "強雷陣雨伴隨冰雹",
 };
@@ -67,6 +67,36 @@ export const WEATHER_PRESETS: WeatherPreset[] = [
   { label: "多倫多", query: "Toronto" },
   { label: "溫哥華", query: "Vancouver" },
 ];
+
+/**
+ * Open-Meteo 的地名搜尋對繁體中文支援不完整：「台北」查無結果，
+ * 「高雄」會得到四川的同名地點。這裡補上常用城市以外的台灣縣市。
+ */
+const TAIWAN_CITY_QUERIES: Record<string, string> = {
+  新北: "New Taipei",
+  基隆: "Keelung",
+  桃園: "Taoyuan",
+  新竹: "Hsinchu",
+  苗栗: "Miaoli",
+  彰化: "Changhua",
+  嘉義: "Chiayi",
+  屏東: "Pingtung",
+  宜蘭: "Yilan",
+  花蓮: "Hualien",
+  台東: "Taitung",
+  澎湖: "Magong",
+  金門: "Kinmen",
+};
+
+const CITY_QUERIES = new Map([
+  ...Object.entries(TAIWAN_CITY_QUERIES),
+  ...WEATHER_PRESETS.map(({ label, query }) => [label, query] as const),
+]);
+
+/** 將已知的中文城市名稱換成可正確搜尋的英文名稱，其餘原樣回傳。 */
+export const resolveCityQuery = (query: string): string =>
+  CITY_QUERIES.get(query.replaceAll("臺", "台").replace(/[市縣]$/, "")) ??
+  query;
 
 export const getWeatherDescription = (code: number): string =>
   WEATHER_CODE_MAP[code] ?? "天氣狀況不明，請再試一次。";

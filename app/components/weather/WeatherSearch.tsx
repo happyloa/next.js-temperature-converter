@@ -76,6 +76,8 @@ export function WeatherSearch({
     }
 
     if (event.key === "Escape") {
+      // 搜尋欄位的原生 Escape 會清空文字；清單開啟時只關閉清單。
+      if (suggestionsOpen) event.preventDefault();
       closeSuggestions();
     }
   };
@@ -205,7 +207,9 @@ export function WeatherSearch({
         <label className="shrink-0">
           <span className="sr-only">更多常用城市</span>
           <select
-            value=""
+            value={
+              MORE_PRESETS.some((preset) => preset.query === query) ? query : ""
+            }
             onChange={(event) => {
               if (event.target.value) onPreset(event.target.value);
             }}

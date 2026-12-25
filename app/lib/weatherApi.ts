@@ -5,6 +5,7 @@
 
 import { isAbortError } from "./async";
 import { isFiniteNumber, isRecord } from "./guards";
+import { resolveCityQuery } from "./weather";
 
 export type GeoApiLocation = {
   id?: number;
@@ -13,6 +14,7 @@ export type GeoApiLocation = {
   longitude: number;
   timezone?: string;
   country?: string;
+  country_code?: string;
   admin1?: string;
   admin2?: string;
   admin3?: string;
@@ -134,11 +136,40 @@ const isGeoApiLocation = (value: unknown): value is GeoApiLocation => {
     isOptionalNumber(value.id) &&
     isOptionalTimezone(value.timezone) &&
     isOptionalString(value.country) &&
+    isOptionalString(value.country_code) &&
     isOptionalString(value.admin1) &&
     isOptionalString(value.admin2) &&
     isOptionalString(value.admin3)
   );
 };
+
+const regionNames = new Intl.DisplayNames(["zh-TW"], {
+  type: "region",
+  style: "short",
+  fallback: "none",
+});
+
+const getCountryName = (code: string | undefined): string | undefined => {
+  if (!code) return undefined;
+  try {
+    return regionNames.of(code);
+  } catch {
+    return undefined;
+  }
+};
+
+/** 部分行政區會回傳「臺灣省 or 台灣省」這類並列名稱，只保留第一個。 */
+const getPrimaryName = (name: string | undefined): string | undefined =>
+  name?.split(" or ")[0];
+
+/** API 的中文結果以簡體為主，國名改用瀏覽器內建的繁體中文名稱。 */
+const localizeLocation = (location: GeoApiLocation): GeoApiLocation => ({
+  ...location,
+  country: getCountryName(location.country_code) ?? location.country,
+  admin1: getPrimaryName(location.admin1),
+  admin2: getPrimaryName(location.admin2),
+  admin3: getPrimaryName(location.admin3),
+});
 
 const isForecastApiResponse = (
   value: unknown,
@@ -336,7 +367,7 @@ export async function searchLocations(
 
   const url = new URL(GEOCODING_ENDPOINT);
   url.search = new URLSearchParams({
-    name: normalizedQuery,
+    name: resolveCityQuery(normalizedQuery),
     count: `${Math.min(Math.max(Math.trunc(count), 1), 10)}`,
     language: "zh",
     format: "json",
@@ -351,7 +382,7 @@ export async function searchLocations(
   if (!Array.isArray(data.results) || !data.results.every(isGeoApiLocation)) {
     throw new WeatherApiError("地理定位服務回傳了無效資料，請稍後再試。");
   }
-  return data.results;
+  return data.results.map(localizeLocation);
 }
 
 /** 取得目前天氣與指定天數的每日預報。 */

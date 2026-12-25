@@ -98,6 +98,8 @@
   html {
     max-width: 100%;
     overflow-x: clip;
+    /* Keep skip-link targets and focused controls clear of the sticky header. */
+    scroll-padding-top: 5.5rem;
     font-size: 16px;
     scrollbar-width: thin;
     scrollbar-color: var(--edge-strong) var(--canvas);

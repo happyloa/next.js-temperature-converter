@@ -3,6 +3,8 @@
  */
 const numberFormatter = new Intl.NumberFormat("zh-TW", {
   maximumFractionDigits: 2,
+  // 四捨五入後為零的負值顯示為 0，而非 -0。
+  signDisplay: "negative",
 });
 
 export const timeFormatter = new Intl.DateTimeFormat("zh-TW", {
@@ -16,7 +18,10 @@ export const timeFormatter = new Intl.DateTimeFormat("zh-TW", {
  */
 export const toInputString = (value: number): string => {
   if (!Number.isFinite(value)) return "";
-  const precise = Number.parseFloat(value.toPrecision(13));
+  // 只在極接近短小數時才取整，讓 -0.5 等輸入切換溫標再切回時保持原樣。
+  const rounded = Number(value.toFixed(7));
+  const source = Math.abs(value - rounded) <= 1e-9 ? rounded : value;
+  const precise = Number.parseFloat(source.toPrecision(13));
   const nearestInteger = Math.round(precise);
   const stable =
     Math.abs(precise - nearestInteger) <=

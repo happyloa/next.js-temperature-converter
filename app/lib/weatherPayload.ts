@@ -1,4 +1,8 @@
-import type { WeatherData, WeatherLocationSource } from "../types/weather";
+import type {
+  WeatherAirQuality,
+  WeatherData,
+  WeatherLocationSource,
+} from "../types/weather";
 import { isDateString, isFiniteNumber, isRecord } from "./guards";
 import type {
   AirQualityApiResponse,
@@ -27,11 +31,12 @@ export function buildWeatherData(
   );
   const dayOfWeekIndex = infoDate.getDay();
 
-  const airQualityCurrent = airQuality?.current ?? null;
-  const airQualityUnits = airQuality?.current_units;
-
   return {
-    location: `${location.name}${location.country ? ` · ${location.country}` : ""}`,
+    // 新加坡等城市國家不重複顯示相同名稱。
+    location:
+      location.country && location.country !== location.name
+        ? `${location.name} · ${location.country}`
+        : location.name,
     administrative: [location.admin1, location.admin2, location.admin3].filter(
       (item): item is string => Boolean(item),
     ),
@@ -70,17 +75,7 @@ export function buildWeatherData(
     dailyHigh: forecast.daily.temperature_2m_max[0],
     dailyLow: forecast.daily.temperature_2m_min[0],
     dailyTemperatureUnit: forecast.daily_units?.temperature_2m_max ?? "°C",
-    airQuality: airQualityCurrent
-      ? {
-          aqi: airQualityCurrent.european_aqi,
-          aqiUnit: airQualityUnits?.european_aqi ?? "",
-          pm25: airQualityCurrent.pm2_5,
-          pm25Unit: airQualityUnits?.pm2_5 ?? "µg/m³",
-          pm10: airQualityCurrent.pm10,
-          pm10Unit: airQualityUnits?.pm10 ?? "µg/m³",
-          time: airQualityCurrent.time,
-        }
-      : null,
+    airQuality: airQuality ? toAirQuality(airQuality) : null,
     // Retained for backward-compatible cached payloads. New UI uses fetchedAt
     // so a restored cache is not presented as a live clock.
     localTime: fetchedAt,
@@ -89,6 +84,19 @@ export function buildWeatherData(
     dailyForecast: toDailyForecast(forecast),
   };
 }
+
+export const toAirQuality = ({
+  current,
+  current_units: units,
+}: AirQualityApiResponse): WeatherAirQuality => ({
+  aqi: current.european_aqi,
+  aqiUnit: units?.european_aqi ?? "",
+  pm25: current.pm2_5,
+  pm25Unit: units?.pm2_5 ?? "µg/m³",
+  pm10: current.pm10,
+  pm10Unit: units?.pm10 ?? "µg/m³",
+  time: current.time,
+});
 
 export function mergeWeatherForecast(
   current: WeatherData,

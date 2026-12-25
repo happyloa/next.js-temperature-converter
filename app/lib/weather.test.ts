@@ -5,6 +5,7 @@ import {
   getUvLevel,
   getWeatherDescription,
   getWeatherIconKind,
+  resolveCityQuery,
 } from "./weather";
 
 describe("weather presentation rules", () => {
@@ -37,5 +38,18 @@ describe("weather presentation rules", () => {
     expect(getWeatherIconKind(45)).toBe("fog");
     expect(getWeatherIconKind(75)).toBe("snow");
     expect(getWeatherIconKind(95)).toBe("storm");
+  });
+
+  it.each([
+    ["台北", "Taipei"],
+    ["臺北市", "Taipei"],
+    ["高雄", "Kaohsiung"],
+    ["雪梨", "Sydney"],
+    ["新北市", "New Taipei"],
+    ["花蓮縣", "Hualien"],
+    ["南投", "南投"],
+    ["Tokyo", "Tokyo"],
+  ])("resolves the city name %s to %s", (query, expected) => {
+    expect(resolveCityQuery(query)).toBe(expected);
   });
 });

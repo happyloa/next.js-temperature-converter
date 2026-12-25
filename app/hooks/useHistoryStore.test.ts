@@ -68,4 +68,38 @@ describe("useHistoryStore", () => {
       ).toHaveLength(8),
     );
   });
+
+  it("merges with changes made in another tab instead of overwriting them", () => {
+    const { result } = renderHook(() => useHistoryStore());
+    const storeFromOtherTab = (entries: HistoryEntry[] | null) => {
+      if (entries) {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries));
+      } else {
+        localStorage.removeItem(HISTORY_STORAGE_KEY);
+      }
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: HISTORY_STORAGE_KEY }),
+        );
+      });
+    };
+    const storedIds = () =>
+      (
+        JSON.parse(
+          localStorage.getItem(HISTORY_STORAGE_KEY) ?? "[]",
+        ) as HistoryEntry[]
+      ).map((entry) => entry.id);
+
+    storeFromOtherTab([createEntry("1")]);
+    expect(result.current.history.map((entry) => entry.id)).toEqual(["1"]);
+    act(() => result.current.addHistoryEntry(createEntry("2")));
+    expect(storedIds()).toEqual(["2", "1"]);
+
+    storeFromOtherTab(null);
+    expect(result.current.history).toEqual([]);
+    // Synced content must not be written back, or tabs would fight each other.
+    expect(localStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
+    act(() => result.current.addHistoryEntry(createEntry("3")));
+    expect(storedIds()).toEqual(["3"]);
+  });
 });

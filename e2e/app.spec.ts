@@ -260,6 +260,95 @@ test("weather chart follows theme colors without reloading weather", async ({
   expect(requests.airQuality).toBe(1);
 });
 
+test("weather interactions keep the typed text and keyboard focus", async ({
+  page,
+}) => {
+  await mockWeatherApis(page);
+  await page.goto("/weather");
+  await expect(
+    page.getByRole("heading", { name: "Taipei · Taiwan" }),
+  ).toBeVisible();
+
+  const search = page.getByRole("combobox", { name: "搜尋全球城市" });
+  await search.fill("Tokyo");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await search.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(search).toHaveValue("Tokyo");
+
+  const fourteenDays = page.getByRole("radio", { name: "14 天" });
+  await page.getByRole("radio", { name: "7 天" }).press("ArrowRight");
+  await expect(fourteenDays).toHaveAttribute("aria-checked", "true");
+  await expect(fourteenDays).toBeFocused();
+
+  // The visually hidden forecast table must not extend the page.
+  const blankSpace = await page.evaluate(() => {
+    const footer = document.querySelector("body > footer");
+    if (!footer) return Number.NaN;
+    return (
+      document.documentElement.scrollHeight -
+      (footer.getBoundingClientRect().bottom + window.scrollY)
+    );
+  });
+  expect(blankSpace).toBeLessThan(2);
+});
+
+test("every page provides its own title and social preview", async ({
+  page,
+}) => {
+  await mockWeatherApis(page);
+  const pages = [
+    ["/", "溫度轉換器 | 溫度工作室"],
+    ["/weather", "全球城市天氣 | 溫度工作室"],
+  ];
+  for (const [path, title] of pages) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+    for (const [selector, content] of [
+      ['meta[property="og:title"]', title],
+      ['meta[name="twitter:title"]', title],
+      ['meta[property="og:site_name"]', "溫度工作室"],
+      ['meta[property="og:image"]', /\/opengraph-image/],
+      ['meta[name="twitter:image"]', /\/opengraph-image/],
+    ] as const) {
+      await expect(page.locator(selector)).toHaveAttribute("content", content);
+    }
+  }
+
+  await page.goto("/missing-page");
+  await expect(page).toHaveTitle("找不到這個頁面 | 溫度工作室");
+});
+
+test("export menu closes without activating what is underneath", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  await page.getByRole("button", { name: "切換正負號" }).click();
+  await expect(page.getByPlaceholder("例如 25")).toHaveValue("-25");
+  await page.getByRole("button", { name: "加入紀錄" }).click();
+
+  const trigger = page.getByRole("button", { name: "匯出" });
+  const menu = page.getByRole("group", { name: "匯出選項" });
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  const box = await trigger.boundingBox();
+  if (!box) throw new Error("Expected the export button to be visible");
+  const point = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if (hasTouch) await page.touchscreen.tap(...point);
+  else await page.mouse.click(...point);
+  await expect(menu).toHaveCount(0);
+
+  await trigger.click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "下載 CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(
+    /^temperature-history-\d{4}-\d{2}-\d{2}\.csv$/,
+  );
+  await expect(trigger).toBeFocused();
+});
+
 async function expectPageNotToOverflow(page: Page) {
   const dimensions = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,

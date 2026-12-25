@@ -20,6 +20,9 @@ export function handleRadioGroupKeyDown<T extends string | number>(
   activeValue: T,
   onChange: (value: T) => void,
 ) {
+  // 保留 Alt+← 上一頁等瀏覽器快速鍵。
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+
   let delta = 0;
   if (event.key === "ArrowRight" || event.key === "ArrowDown") delta = 1;
   else if (event.key === "ArrowLeft" || event.key === "ArrowUp") delta = -1;

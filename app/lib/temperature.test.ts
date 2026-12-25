@@ -8,6 +8,7 @@ import {
   getTemperatureRange,
   getThermalInsights,
   getThermalMood,
+  normalizeNumericInput,
 } from "./temperature";
 
 describe("temperature conversion", () => {
@@ -66,5 +67,39 @@ describe("temperature conversion", () => {
 
   it("returns no conversions for a non-finite value", () => {
     expect(createConversions(getScale("celsius"), Number.NaN)).toEqual([]);
+  });
+
+  it.each([-50, 0, 10, 26, 35, 60, 100, 500])(
+    "classifies %s°C identically from every scale",
+    (celsius) => {
+      const expected = getThermalMood(celsius).title;
+      for (const item of createConversions(getScale("celsius"), celsius)) {
+        const result = createConversions(getScale(item.code), item.result).find(
+          ({ code }) => code === "celsius",
+        )?.result;
+        expect(getThermalMood(result ?? Number.NaN).title).toBe(expected);
+      }
+    },
+  );
+
+  it("removes floating-point noise from converted values", () => {
+    const results = createConversions(getScale("fahrenheit"), 212);
+    expect(results.map(({ result }) => result)).toEqual([
+      100, 212, 373.15, 671.67, 80, 33,
+    ]);
+  });
+
+  it.each([
+    [" 25 ", "25"],
+    ["\u22125", "-5"],
+    ["２５．５", "25.5"],
+    ["1,234.57 °C", "1234.57"],
+    ["25℃", "25"],
+    ["10²", "10²"],
+    // Ambiguous or mismatched text stays invalid instead of being guessed.
+    ["1,5", "1,5"],
+    ["25 °F", "25 °F"],
+  ])("normalizes pasted input %j to %j", (text, expected) => {
+    expect(normalizeNumericInput(text, "°C")).toBe(expected);
   });
 });

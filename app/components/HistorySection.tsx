@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, History, Trash2 } from "lucide-react";
 
 import { formatTemperature, timeFormatter } from "../lib/format";
@@ -19,6 +19,24 @@ export function HistorySection({
   onClearHistory,
 }: HistorySectionProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const clearButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const historyCleared = useRef(false);
+  const confirmationShown = useRef(false);
+
+  // 按鈕互相取代時會卸載目前焦點所在的元素，因此主動移動焦點。
+  useEffect(() => {
+    if (confirmingClear) {
+      confirmationShown.current = true;
+      cancelButtonRef.current?.focus();
+    } else if (confirmationShown.current) {
+      confirmationShown.current = false;
+      // 清除後「清除」按鈕會停用，改聚焦標題。
+      (historyCleared.current ? headingRef : clearButtonRef).current?.focus();
+      historyCleared.current = false;
+    }
+  }, [confirmingClear]);
 
   return (
     <section
@@ -31,7 +49,12 @@ export function HistorySection({
             <History className="h-4 w-4" aria-hidden />
           </span>
           <div>
-            <h2 id="history-title" className={ui.sectionTitle}>
+            <h2
+              ref={headingRef}
+              id="history-title"
+              tabIndex={-1}
+              className={cn(ui.sectionTitle, "outline-none")}
+            >
               轉換紀錄
             </h2>
           </div>
@@ -40,7 +63,7 @@ export function HistorySection({
       </header>
 
       <div className="mt-3.5 flex min-w-0 items-start justify-between gap-4 max-[430px]:flex-col max-[430px]:items-stretch">
-        <ExportButton history={history} />
+        {history.length ? <ExportButton history={history} /> : null}
         {confirmingClear ? (
           <div
             className="flex flex-wrap items-center gap-2 max-[430px]:[&>*]:flex-1"
@@ -51,6 +74,7 @@ export function HistorySection({
               type="button"
               className={cn(ui.button, ui.dangerButton)}
               onClick={() => {
+                historyCleared.current = true;
                 onClearHistory();
                 setConfirmingClear(false);
               }}
@@ -58,6 +82,7 @@ export function HistorySection({
               確認清除
             </button>
             <button
+              ref={cancelButtonRef}
               type="button"
               className={cn(ui.button, ui.secondaryButton)}
               onClick={() => setConfirmingClear(false)}
@@ -67,6 +92,7 @@ export function HistorySection({
           </div>
         ) : (
           <button
+            ref={clearButtonRef}
             type="button"
             onClick={() => setConfirmingClear(true)}
             disabled={!history.length}

@@ -11,6 +11,7 @@ import {
   getTemperatureRange,
   getThermalInsights,
   getThermalMood,
+  normalizeNumericInput,
 } from "../lib/temperature";
 import { clamp, formatTemperature, toInputString } from "../lib/format";
 import type { HistoryEntry } from "../types/history";
@@ -30,8 +31,9 @@ export function useTemperatureConversion(
   const value = rawInput.trim() ? Number(rawInput) : Number.NaN;
   const activeScale = getScale(scale);
   const minimumValue = getMinimumTemperature(activeScale);
+  // 只輸入「-」或「.」時視為尚未完成，不顯示錯誤。
   let validationError =
-    rawInput && !Number.isFinite(value)
+    /\d/.test(rawInput) && !Number.isFinite(value)
       ? "請輸入可計算的有限數值。"
       : Number.isFinite(value) && value < minimumValue - 1e-9
         ? `不能低於絕對零度（${formatTemperature(minimumValue)} ${activeScale.symbol}）`
@@ -67,8 +69,13 @@ export function useTemperatureConversion(
   };
 
   const handleRawInputChange = (nextValue: string) => {
-    if (!decimalPattern.test(nextValue)) return;
-    setRawInput(nextValue);
+    const normalized = normalizeNumericInput(nextValue, activeScale.symbol);
+    if (!decimalPattern.test(normalized)) return;
+    setRawInput(normalized);
+  };
+
+  const handleToggleSign = () => {
+    setRawInput(rawInput.startsWith("-") ? rawInput.slice(1) : `-${rawInput}`);
   };
 
   const handleSliderChange = (numeric: number) => {
@@ -145,6 +152,7 @@ export function useTemperatureConversion(
     canAddHistory,
     handleScaleChange,
     handleRawInputChange,
+    handleToggleSign,
     handleSliderChange,
     handleReset,
     handlePresetSelect,

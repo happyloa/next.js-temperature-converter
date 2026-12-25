@@ -4,7 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { AppHeader } from "./components/AppHeader";
 import { AppFooter } from "./components/AppFooter";
-import { SITE_URL } from "./lib/site";
+import { SHARED_OPEN_GRAPH, SITE_URL } from "./lib/site";
 import { THEME_INIT_SCRIPT } from "./lib/theme";
 
 export const metadata: Metadata = {
@@ -22,20 +22,14 @@ export const metadata: Metadata = {
 
   // Open Graph 設定（分享圖由 app/opengraph-image.tsx 自動產生並帶入 metadata）
   openGraph: {
-    type: "website",
-    locale: "zh_TW",
+    ...SHARED_OPEN_GRAPH,
     url: SITE_URL,
-    siteName: "溫度工作室",
     title: "溫度工作室 | 溫標換算與城市天氣",
     description: "六種溫標即時轉換、全球城市天氣、空氣品質與 14 日溫度趨勢。",
   },
 
-  // Twitter 卡片設定
-  twitter: {
-    card: "summary_large_image",
-    title: "溫度工作室 | 溫標換算與城市天氣",
-    description: "六種溫標即時轉換、全球城市天氣與空氣品質資訊。",
-  },
+  // Twitter 卡片設定（標題、描述與圖片由各頁的 openGraph 帶入）
+  twitter: { card: "summary_large_image" },
 
   // 基礎 SEO 設定
   applicationName: "溫度工作室",

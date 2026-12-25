@@ -18,6 +18,7 @@ export function WeatherDashboard({ defaultQuery }: { defaultQuery: string }) {
     weatherStale,
     weatherLoading,
     weatherError,
+    weatherStatus,
     forecastLoading,
     retryWeather,
     handleWeatherQueryChange,
@@ -61,11 +62,7 @@ export function WeatherDashboard({ defaultQuery }: { defaultQuery: string }) {
         </header>
 
         <div className="sr-only" role="status" aria-live="polite">
-          {weatherLoading
-            ? "正在載入天氣資料"
-            : weatherData
-              ? `${weatherData.location} 天氣資料已更新`
-              : ""}
+          {weatherLoading ? "正在載入天氣資料" : weatherStatus}
         </div>
 
         {weatherError ? (

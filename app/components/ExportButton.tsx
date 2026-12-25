@@ -47,21 +47,24 @@ export function ExportButton({ history }: { history: HistoryEntry[] }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [closeMenu, isOpen]);
 
+  const closeAfterAction = () => {
+    closeMenu(true);
+    flashStatus("success");
+  };
+
   const download = (content: string, type: string, extension: string) => {
     const blob = new Blob([content], { type });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = `temperature-history-${new Date().toISOString().slice(0, 10)}.${extension}`;
+    // sv-SE 會輸出本地時區的 YYYY-MM-DD；toISOString 在台灣早上 8 點前會是前一天。
+    link.download = `temperature-history-${new Date().toLocaleDateString("sv-SE")}.${extension}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    closeMenu();
-    flashStatus("success");
+    closeAfterAction();
   };
-
-  if (!history.length) return null;
 
   return (
     <div className="relative">
@@ -96,10 +99,8 @@ export function ExportButton({ history }: { history: HistoryEntry[] }) {
             tabIndex={-1}
             className="fixed inset-0 z-45 border-0 bg-transparent"
             aria-hidden="true"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              closeMenu(true);
-            }}
+            // 用 click 而非 pointerdown：否則觸控後續的 click 會落在下方元件。
+            onClick={() => closeMenu(true)}
           />
           <div
             id={menuId}
@@ -142,8 +143,7 @@ export function ExportButton({ history }: { history: HistoryEntry[] }) {
               onClick={async () => {
                 try {
                   await copyText(historyToCsv(history));
-                  closeMenu();
-                  flashStatus("success");
+                  closeAfterAction();
                 } catch {
                   flashStatus("error");
                 }
