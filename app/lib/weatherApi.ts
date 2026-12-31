@@ -3,6 +3,7 @@
  * external payloads before they reach React state.
  */
 
+import type { ForecastDays } from "../types/weather";
 import { isAbortError } from "./async";
 import { isFiniteNumber, isRecord } from "./guards";
 import { getSearchNames, toTraditionalPlaces } from "./placeNames";
@@ -264,18 +265,15 @@ const getResponseError = (
 const waitForRetry = (signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      reject(signal.reason);
       return;
     }
 
-    const state: {
-      timeout?: ReturnType<typeof globalThis.setTimeout>;
-    } = {};
     const onAbort = () => {
-      if (state.timeout !== undefined) globalThis.clearTimeout(state.timeout);
-      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      globalThis.clearTimeout(timeout);
+      reject(signal.reason);
     };
-    state.timeout = globalThis.setTimeout(() => {
+    const timeout = globalThis.setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
       resolve();
     }, RETRY_DELAY_MS);
@@ -442,7 +440,7 @@ export async function fetchForecast(
   latitude: number,
   longitude: number,
   timezone: string,
-  days: 7 | 14,
+  days: ForecastDays,
   signal?: AbortSignal,
 ): Promise<ForecastApiResponse> {
   if (

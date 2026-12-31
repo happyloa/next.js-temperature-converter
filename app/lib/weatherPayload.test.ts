@@ -9,6 +9,7 @@ import {
   buildWeatherData,
   mergeWeatherForecast,
   parseWeatherPayload,
+  toAirQuality,
 } from "./weatherPayload";
 
 const location: GeoApiLocation = {
@@ -70,9 +71,14 @@ const airQuality: AirQualityApiResponse = {
   },
 };
 
+const buildCompleteData = (source = forecast) => ({
+  ...buildWeatherData(location, source),
+  airQuality: toAirQuality(airQuality),
+});
+
 describe("weather payload", () => {
   it("builds display data from Open-Meteo responses", () => {
-    const result = buildWeatherData(location, forecast, airQuality);
+    const result = buildCompleteData();
 
     expect(result).toMatchObject({
       location: "Taipei · Taiwan",
@@ -90,7 +96,7 @@ describe("weather payload", () => {
   });
 
   it("replaces only forecast-related fields when the range changes", () => {
-    const current = buildWeatherData(location, forecast, airQuality);
+    const current = buildCompleteData();
     const nextForecast: ForecastApiResponse = {
       ...forecast,
       daily: {
@@ -111,7 +117,7 @@ describe("weather payload", () => {
   });
 
   it("accepts valid cached data and rejects incomplete payloads", () => {
-    const data = buildWeatherData(location, forecast, airQuality);
+    const data = buildCompleteData();
     const serialized = JSON.parse(
       JSON.stringify({ query: "Taipei", data, forecastDays: 14 }),
     );
@@ -129,18 +135,14 @@ describe("weather payload", () => {
       { length: 14 },
       (_, index) => `2026-07-${String(10 + index).padStart(2, "0")}`,
     );
-    const legacyData = buildWeatherData(
-      location,
-      {
-        ...forecast,
-        daily: {
-          time: dates,
-          temperature_2m_max: dates.map(() => 32),
-          temperature_2m_min: dates.map(() => 25),
-        },
+    const legacyData = buildCompleteData({
+      ...forecast,
+      daily: {
+        time: dates,
+        temperature_2m_max: dates.map(() => 32),
+        temperature_2m_min: dates.map(() => 25),
       },
-      airQuality,
-    );
+    });
 
     expect(
       parseWeatherPayload({ query: "Taipei", data: legacyData })?.forecastDays,
@@ -154,21 +156,18 @@ describe("weather payload", () => {
     expect(
       parseWeatherPayload({
         query: "Taipei",
-        data: { ...legacyData, observationTime: "not-a-date" },
+        data: { ...legacyData, countryCode: 886 },
       }),
     ).toBeNull();
   });
 
   it("migrates legacy cache timestamps and identifies prior current-location data", () => {
-    const data = buildWeatherData(location, forecast, null, {
+    const data = buildWeatherData(location, forecast, {
       fetchedAt: "2026-07-10T12:05:00.000Z",
     });
-    const legacyData = { ...data, location: "目前位置" } as Record<
-      string,
-      unknown
-    >;
-    delete legacyData.fetchedAt;
-    delete legacyData.locationSource;
+    const { fetchedAt, locationSource, ...rest } = data;
+    const legacyData = { ...rest, location: "目前位置", localTime: fetchedAt };
+    expect(locationSource).toBe("search");
 
     const parsed = parseWeatherPayload({
       query: "目前位置",
@@ -178,10 +177,11 @@ describe("weather payload", () => {
 
     expect(parsed?.data.fetchedAt).toBe("2026-07-10T12:05:00.000Z");
     expect(parsed?.data.locationSource).toBe("geolocation");
+    expect(parsed?.data).not.toHaveProperty("localTime");
   });
 
   it("rejects a malformed fetchedAt in new cache payloads", () => {
-    const data = buildWeatherData(location, forecast, null, {
+    const data = buildWeatherData(location, forecast, {
       fetchedAt: "2026-07-10T12:05:00.000Z",
     });
 
@@ -197,8 +197,7 @@ describe("weather payload", () => {
   it("does not repeat the country for city states", () => {
     const location = { latitude: 1.29, longitude: 103.85, name: "新加坡" };
     expect(
-      buildWeatherData({ ...location, country: "新加坡" }, forecast, null)
-        .location,
+      buildWeatherData({ ...location, country: "新加坡" }, forecast).location,
     ).toBe("新加坡");
   });
 });

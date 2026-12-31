@@ -8,11 +8,13 @@ import {
   useState,
 } from "react";
 
-import { HISTORY_STORAGE_KEY, parseHistoryPayload } from "../lib/history";
+import {
+  HISTORY_STORAGE_KEY,
+  MAX_HISTORY_ENTRIES,
+  parseHistoryPayload,
+} from "../lib/history";
 import { readWithFallback, writeWithFallback } from "../lib/storage";
 import type { HistoryEntry } from "../types/history";
-
-const MAX_HISTORY_ENTRIES = 8;
 
 /**
  * 封裝歷史紀錄的讀寫，包含 localStorage 與 sessionStorage 的 fallback 邏輯。

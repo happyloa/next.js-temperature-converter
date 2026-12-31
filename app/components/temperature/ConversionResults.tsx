@@ -1,6 +1,7 @@
 import { Check, Copy, X } from "lucide-react";
 
 import { formatTemperature } from "../../lib/format";
+import { TEMPERATURE_SCALES } from "../../lib/temperature";
 import { ui } from "../../lib/uiStyles";
 import { cn } from "../../lib/utils";
 import type {
@@ -45,7 +46,9 @@ export function ConversionResults({
         <div>
           <h2 className={ui.sectionTitle}>即時轉換結果</h2>
         </div>
-        <span className={ui.count}>{conversions.length} / 6</span>
+        <span className={ui.count}>
+          {conversions.length} / {TEMPERATURE_SCALES.length}
+        </span>
       </div>
       <div className="sr-only" role="status" aria-live="polite">
         {resultSummary}

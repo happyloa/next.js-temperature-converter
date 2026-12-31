@@ -7,7 +7,7 @@ import { CalendarDays } from "lucide-react";
 import { parseLocalDate } from "../../lib/format";
 import { ui } from "../../lib/uiStyles";
 import { cn } from "../../lib/utils";
-import type { DailyForecast } from "../../types/weather";
+import type { DailyForecast, ForecastDays } from "../../types/weather";
 import { SegmentedControl } from "../SegmentedControl";
 import { ChartGraphicSkeleton } from "../skeletons/ChartSkeleton";
 
@@ -54,9 +54,9 @@ export function WeatherForecast({
 }: {
   data: DailyForecast[];
   unit: string;
-  days: 7 | 14;
+  days: ForecastDays;
   loading: boolean;
-  onDaysChange: (days: 7 | 14) => void;
+  onDaysChange: (days: ForecastDays) => void;
 }) {
   const isDesktopChart = useDesktopChart();
 

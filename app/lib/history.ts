@@ -10,6 +10,8 @@ import { TEMPERATURE_SCALE_CODES } from "./temperature";
  */
 export const HISTORY_STORAGE_KEY = "temperature-studio-history";
 
+export const MAX_HISTORY_ENTRIES = 8;
+
 const isTemperatureConversionSummary = (
   value: unknown,
 ): value is TemperatureConversionSummary => {

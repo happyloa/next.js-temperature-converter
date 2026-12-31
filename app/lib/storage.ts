@@ -22,27 +22,17 @@ const getStorage = (name: StorageName): NamedStorage | null => {
   }
 };
 
-const getStorages = (): NamedStorage[] =>
-  ([getStorage("local"), getStorage("session")] as const).filter(
-    (item): item is NamedStorage => item !== null,
-  );
+/** 取得可用的 storage，偏好的排在最前面。 */
+const getStorages = (preferred: StorageName): NamedStorage[] =>
+  [
+    getStorage(preferred),
+    getStorage(preferred === "local" ? "session" : "local"),
+  ].filter((item) => item !== null);
 
-const withPreferred = (preferred: StorageName): NamedStorage[] => {
-  return getStorages().sort((item) => (item.name === preferred ? -1 : 1));
-};
-
-const isQuotaExceededError = (error: unknown): boolean => {
-  if (!error) return false;
-  if (error instanceof DOMException) {
-    return (
-      error.name === "QuotaExceededError" ||
-      error.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
-      error.code === 22 ||
-      error.code === 1014
-    );
-  }
-  return false;
-};
+const isQuotaExceededError = (error: unknown): boolean =>
+  error instanceof DOMException &&
+  (error.name === "QuotaExceededError" ||
+    error.name === "NS_ERROR_DOM_QUOTA_REACHED");
 
 /**
  * 依序嘗試 localStorage/sessionStorage 讀取並解析資料，回傳第一筆成功結果。
@@ -50,12 +40,11 @@ const isQuotaExceededError = (error: unknown): boolean => {
 export function readWithFallback<T>(
   key: string,
   parse: (raw: unknown) => T | null,
-  preferred?: StorageName,
+  preferred: StorageName = "local",
 ): { name: StorageName; data: T } | null {
   if (typeof window === "undefined") return null;
 
-  const storages = preferred ? withPreferred(preferred) : getStorages();
-  for (const { name, storage } of storages) {
+  for (const { name, storage } of getStorages(preferred)) {
     try {
       const raw = storage.getItem(key);
       if (!raw) continue;
@@ -83,10 +72,9 @@ export function writeWithFallback(
 ): StorageName | null {
   if (typeof window === "undefined") return null;
 
-  const storages =
-    options.allowFallback === false
-      ? withPreferred(preferred).filter((item) => item.name === preferred)
-      : withPreferred(preferred);
+  const storages = getStorages(preferred).filter(
+    (item) => options.allowFallback !== false || item.name === preferred,
+  );
 
   if (payload === null) {
     let succeededWith: StorageName | null = null;

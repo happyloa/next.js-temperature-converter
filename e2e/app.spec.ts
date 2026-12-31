@@ -234,7 +234,7 @@ test("weather chart follows theme colors without reloading weather", async ({
   test.skip((page.viewportSize()?.width ?? 0) < 768, "Chart is desktop-only");
   const requests = await mockWeatherApis(page);
   await page.goto("/weather");
-  const chart = page.getByRole("img", { name: "7 日最高溫與最低溫折線圖" });
+  const chart = page.getByRole("group", { name: "7 日最高溫與最低溫折線圖" });
   const line = chart.locator(".recharts-line-curve").first();
   await expect(line).toBeVisible();
   const originalStroke = await line.evaluate(
@@ -390,7 +390,7 @@ async function expectWeatherLayout(page: Page) {
     expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(rangeBox.y);
   }
 
-  const chart = page.getByRole("img", {
+  const chart = page.getByRole("group", {
     name: /日最高溫與最低溫折線圖/,
   });
   if (viewportWidth < 768) {

@@ -155,6 +155,7 @@ export function WeatherSearch({
           <div
             id="weather-suggestions"
             role="listbox"
+            aria-label="城市建議"
             className="absolute top-[calc(100%+0.35rem)] right-0 left-0 z-50 overflow-hidden border border-edge-subtle bg-surface-strong p-1.5"
           >
             {suggestions.map((location, index) => (
