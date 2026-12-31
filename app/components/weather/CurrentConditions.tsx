@@ -2,6 +2,7 @@ import { Clock3, MapPin } from "lucide-react";
 
 import {
   formatLocalClock,
+  formatLocalWeekday,
   formatOptionalMetric,
   formatUtcOffset,
 } from "../../lib/format";
@@ -10,8 +11,6 @@ import { cn } from "../../lib/utils";
 import { getWeatherDescription } from "../../lib/weather";
 import type { WeatherData } from "../../types/weather";
 import { WeatherIcon } from "./WeatherIcon";
-
-const WEEKDAYS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
 export function CurrentConditions({
   data,
@@ -23,8 +22,7 @@ export function CurrentConditions({
   const coordinates = data.coordinates
     ? `${Math.abs(data.coordinates.latitude).toFixed(2)}°${data.coordinates.latitude >= 0 ? "N" : "S"} · ${Math.abs(data.coordinates.longitude).toFixed(2)}°${data.coordinates.longitude >= 0 ? "E" : "W"}`
     : null;
-  const weekday =
-    data.dayOfWeek === null ? null : (WEEKDAYS[data.dayOfWeek] ?? null);
+  const weekday = formatLocalWeekday(data.fetchedAt, data.timezone);
 
   return (
     <section

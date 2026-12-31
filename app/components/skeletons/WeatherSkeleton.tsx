@@ -23,7 +23,7 @@ export function WeatherSkeleton() {
       </div>
       <div className={cn(ui.panel, "p-5 sm:p-6")}>
         <BaseSkeleton className="h-6 w-32" />
-        <div className="mt-3.5 grid min-w-0 grid-cols-1 gap-px overflow-hidden border border-edge-subtle bg-edge-subtle sm:grid-cols-2 min-[900px]:grid-cols-3">
+        <div className="mt-3.5 grid min-w-0 grid-cols-1 gap-px overflow-hidden border border-edge-subtle bg-edge-subtle sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((item) => (
             <div
               key={item}

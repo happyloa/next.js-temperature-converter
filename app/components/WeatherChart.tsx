@@ -55,12 +55,13 @@ export const WeatherChart: FC<WeatherChartProps> = ({ data, unit = "°C" }) => {
   return (
     <div
       className="flex h-full min-h-0 flex-col gap-3"
-      role="img"
+      // 不用 role="img"：圖表本身可用鍵盤聚焦並以方向鍵查看各日數值。
+      role="group"
       aria-label={`${data.length} 日最高溫與最低溫折線圖`}
     >
-      <h4 className="shrink-0 text-sm font-medium text-ink-medium">
+      <h3 className="shrink-0 text-sm font-medium text-ink-medium">
         {data.length} 日溫度趨勢
-      </h4>
+      </h3>
       <div className="min-h-0 flex-1 w-full">
         <LineChart
           responsive

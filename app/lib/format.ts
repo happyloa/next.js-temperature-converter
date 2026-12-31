@@ -60,30 +60,30 @@ export const formatOptionalMetric = (value: number, suffix = ""): string => {
   return `${formatTemperature(value)}${suffix}`;
 };
 
-export const formatLocalClock = (
-  value: string | null,
-  timezone: string | null | undefined,
-): string => {
-  if (!value) return "--";
-
+/** 以指定時區顯示時間點；時間或時區無效時回傳 null。 */
+const formatInTimezone = (
+  value: string,
+  timezone: string,
+  options: Intl.DateTimeFormatOptions,
+): string | null => {
   try {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    const formatter = new Intl.DateTimeFormat("zh-TW", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: timezone ?? "UTC",
-    });
-
-    return formatter.format(date);
-  } catch (error) {
-    console.error("formatLocalClock", error);
-    return value;
+    return new Intl.DateTimeFormat("zh-TW", {
+      ...options,
+      timeZone: timezone,
+    }).format(new Date(value));
+  } catch {
+    return null;
   }
 };
+
+export const formatLocalClock = (value: string, timezone: string): string =>
+  formatInTimezone(value, timezone, { hour: "2-digit", minute: "2-digit" }) ??
+  value;
+
+export const formatLocalWeekday = (
+  value: string,
+  timezone: string,
+): string | null => formatInTimezone(value, timezone, { weekday: "short" });
 
 /** 將 YYYY-MM-DD 解析為本地日期，避免以 UTC 解析造成日期偏移一天。 */
 export const parseLocalDate = (value: string): Date => {

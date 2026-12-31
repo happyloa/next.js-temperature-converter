@@ -73,7 +73,7 @@ export function ChartGraphicSkeleton({
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 justify-center gap-6">
+      <div className="flex shrink-0 gap-6">
         <BaseSkeleton className="h-3 w-16" />
         <BaseSkeleton className="h-3 w-16" />
       </div>

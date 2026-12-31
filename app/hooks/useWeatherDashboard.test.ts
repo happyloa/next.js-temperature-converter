@@ -133,7 +133,7 @@ describe("useWeatherDashboard", () => {
   it("uses a fresh cache until its TTL expires, then refreshes it in the background", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-10T12:00:00.000Z"));
-    const cachedData = buildWeatherData(taipei, createForecast(), null, {
+    const cachedData = buildWeatherData(taipei, createForecast(), {
       fetchedAt: new Date().toISOString(),
     });
     localStorage.setItem(
@@ -181,7 +181,6 @@ describe("useWeatherDashboard", () => {
     const cachedData = buildWeatherData(
       { ...taipei, name: "纽约市", country: "美國", admin1: "纽约州" },
       createForecast(),
-      null,
       { fetchedAt: new Date(0).toISOString() },
     );
     localStorage.setItem(
@@ -195,6 +194,25 @@ describe("useWeatherDashboard", () => {
       expect(result.current.weatherData?.location).toBe("紐約市 · 美國"),
     );
     expect(result.current.weatherData?.administrative).toEqual(["紐約州"]);
+  });
+
+  it("keeps the official spelling of 南庄 when refreshing its cache", async () => {
+    const cachedData = buildWeatherData(
+      { ...taipei, name: "南庄", country: "台灣", country_code: "TW" },
+      createForecast(),
+      { fetchedAt: new Date(0).toISOString() },
+    );
+    localStorage.setItem(
+      "weather-dashboard-state",
+      JSON.stringify({ query: "南庄", data: cachedData, forecastDays: 7 }),
+    );
+
+    const { result } = renderHook(() => useWeatherDashboard("Taipei"));
+
+    await waitFor(() => expect(result.current.weatherStale).toBe(false));
+    await waitFor(() => expect(result.current.weatherLoading).toBe(false));
+    expect(mockFetchForecast).toHaveBeenCalledOnce();
+    expect(result.current.weatherData?.location).toBe("南庄 · 台灣");
   });
 
   it("retries a failed selected-city forecast at its original coordinates", async () => {

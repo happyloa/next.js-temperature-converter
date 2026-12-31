@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, History, Trash2 } from "lucide-react";
 
 import { formatTemperature, timeFormatter } from "../lib/format";
+import { MAX_HISTORY_ENTRIES } from "../lib/history";
 import { ui } from "../lib/uiStyles";
 import { cn } from "../lib/utils";
 import type { HistoryEntry } from "../types/history";
@@ -59,7 +60,9 @@ export function HistorySection({
             </h2>
           </div>
         </div>
-        <span className={ui.count}>{history.length} / 8</span>
+        <span className={ui.count}>
+          {history.length} / {MAX_HISTORY_ENTRIES}
+        </span>
       </header>
 
       <div className="mt-3.5 flex min-w-0 items-start justify-between gap-4 max-[430px]:flex-col max-[430px]:items-stretch">
@@ -146,7 +149,7 @@ export function HistorySection({
         </div>
       ) : (
         <div className={cn(ui.emptyState, "mt-3")}>
-          加入紀錄後，最近八筆會保存在此裝置。
+          加入紀錄後，最近 {MAX_HISTORY_ENTRIES} 筆會保存在此裝置。
         </div>
       )}
     </section>

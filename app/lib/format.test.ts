@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   clamp,
   formatLocalClock,
+  formatLocalWeekday,
   formatOptionalMetric,
   formatTemperature,
   formatUtcOffset,
@@ -30,16 +31,17 @@ describe("format helpers", () => {
     expect(formatUtcOffset(null)).toBe("UTC±00:00");
   });
 
-  it("formats valid clocks and safely returns invalid input", () => {
-    expect(
-      formatLocalClock("2026-07-10T04:30:00.000Z", "Asia/Taipei"),
-    ).not.toBe("--");
+  it("shows the clock and weekday of the given timezone", () => {
+    const lateFridayUtc = "2026-07-10T20:30:00.000Z";
+    expect(formatLocalClock(lateFridayUtc, "Asia/Taipei")).toContain("04:30");
+    expect(formatLocalWeekday(lateFridayUtc, "UTC")).toBe("週五");
+    expect(formatLocalWeekday(lateFridayUtc, "Asia/Taipei")).toBe("週六");
+  });
 
-    const consoleSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
+  it("safely handles invalid times and timezones", () => {
     expect(formatLocalClock("not-a-date", "Asia/Taipei")).toBe("not-a-date");
-    expect(consoleSpy).not.toHaveBeenCalled();
+    expect(formatLocalWeekday("not-a-date", "Asia/Taipei")).toBeNull();
+    expect(formatLocalWeekday("2026-07-10T20:30:00.000Z", "Nope")).toBeNull();
   });
 
   it("parses calendar dates in local time without a UTC day shift", () => {

@@ -2,6 +2,7 @@ import type {
   WeatherAirQuality,
   WeatherData,
   WeatherLocationSource,
+  WeatherSnapshot,
 } from "../types/weather";
 import { isDateString, isFiniteNumber, isRecord } from "./guards";
 import type {
@@ -11,12 +12,12 @@ import type {
 } from "./weatherApi";
 
 /**
- * 將地理、天氣與空氣品質 API 的原始回應整理成畫面使用的 WeatherData。
+ * 將地理與天氣 API 的原始回應整理成畫面使用的 WeatherData；
+ * 空氣品質較晚完成，由呼叫端以 toAirQuality 補上。
  */
 export function buildWeatherData(
   location: GeoApiLocation,
   forecast: ForecastApiResponse,
-  airQuality: AirQualityApiResponse | null,
   options: {
     fetchedAt?: string;
     locationSource?: WeatherLocationSource;
@@ -24,19 +25,13 @@ export function buildWeatherData(
 ): WeatherData {
   const resolvedTimezone = location.timezone ?? forecast.timezone ?? "UTC";
 
-  const now = new Date();
-  const fetchedAt = options.fetchedAt ?? now.toISOString();
-  const infoDate = new Date(
-    now.toLocaleString("en-US", { timeZone: resolvedTimezone }),
-  );
-  const dayOfWeekIndex = infoDate.getDay();
-
   return {
     // 新加坡等城市國家不重複顯示相同名稱。
     location:
       location.country && location.country !== location.name
         ? `${location.name} · ${location.country}`
         : location.name,
+    countryCode: location.country_code,
     administrative: [location.admin1, location.admin2, location.admin3].filter(
       (item): item is string => Boolean(item),
     ),
@@ -46,8 +41,7 @@ export function buildWeatherData(
     },
     timezone: resolvedTimezone,
     timezoneAbbreviation: forecast.timezone_abbreviation ?? resolvedTimezone,
-    observationTime: forecast.current.time,
-    fetchedAt,
+    fetchedAt: options.fetchedAt ?? new Date().toISOString(),
     locationSource: options.locationSource ?? "search",
     temperature: forecast.current.temperature_2m,
     temperatureUnit: forecast.current_units?.temperature_2m ?? "°C",
@@ -69,18 +63,13 @@ export function buildWeatherData(
     precipitation: forecast.current.precipitation,
     precipitationUnit: forecast.current_units?.precipitation ?? "mm",
     uvIndex: forecast.current.uv_index,
-    uvIndexUnit: forecast.current_units?.uv_index ?? "",
     weatherCode: forecast.current.weather_code,
     isDay: forecast.current.is_day === 1,
     dailyHigh: forecast.daily.temperature_2m_max[0],
     dailyLow: forecast.daily.temperature_2m_min[0],
     dailyTemperatureUnit: forecast.daily_units?.temperature_2m_max ?? "°C",
-    airQuality: airQuality ? toAirQuality(airQuality) : null,
-    // Retained for backward-compatible cached payloads. New UI uses fetchedAt
-    // so a restored cache is not presented as a live clock.
-    localTime: fetchedAt,
+    airQuality: null,
     utcOffset: formatOffset(forecast.utc_offset_seconds ?? 0),
-    dayOfWeek: dayOfWeekIndex,
     dailyForecast: toDailyForecast(forecast),
   };
 }
@@ -90,12 +79,10 @@ export const toAirQuality = ({
   current_units: units,
 }: AirQualityApiResponse): WeatherAirQuality => ({
   aqi: current.european_aqi,
-  aqiUnit: units?.european_aqi ?? "",
   pm25: current.pm2_5,
   pm25Unit: units?.pm2_5 ?? "µg/m³",
   pm10: current.pm10,
   pm10Unit: units?.pm10 ?? "µg/m³",
-  time: current.time,
 });
 
 export function mergeWeatherForecast(
@@ -134,146 +121,121 @@ function formatOffset(offsetSeconds: number): string {
   return `${offsetSign}${String(offsetHours).padStart(2, "0")}:${String(offsetMinutes).padStart(2, "0")}`;
 }
 
+const STRING_FIELDS = [
+  "location",
+  "timezone",
+  "timezoneAbbreviation",
+  "temperatureUnit",
+  "apparentTemperatureUnit",
+  "humidityUnit",
+  "windSpeedUnit",
+  "pressureUnit",
+  "precipitationUnit",
+  "dailyTemperatureUnit",
+] as const satisfies ReadonlyArray<keyof WeatherData>;
+
+const NUMBER_FIELDS = [
+  "temperature",
+  "apparentTemperature",
+  "humidity",
+  "windSpeed",
+  "precipitation",
+  "uvIndex",
+  "weatherCode",
+] as const satisfies ReadonlyArray<keyof WeatherData>;
+
+/** JSON 會把 NaN 存成 null，因此這些欄位允許 null。 */
+const NULLABLE_NUMBER_FIELDS = [
+  "pressure",
+  "dailyHigh",
+  "dailyLow",
+] as const satisfies ReadonlyArray<keyof WeatherData>;
+
+const isNullish = (value: unknown): value is null | undefined =>
+  value === null || value === undefined;
+
+const isCoordinates = (value: unknown): boolean =>
+  isRecord(value) &&
+  isFiniteNumber(value.latitude) &&
+  isFiniteNumber(value.longitude);
+
+const isDailyForecast = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.date === "string" &&
+  isDateString(`${value.date}T00:00:00`) &&
+  isFiniteNumber(value.high) &&
+  isFiniteNumber(value.low);
+
+const isAirQuality = (value: unknown): boolean =>
+  isRecord(value) &&
+  isFiniteNumber(value.aqi) &&
+  isFiniteNumber(value.pm25) &&
+  typeof value.pm25Unit === "string" &&
+  isFiniteNumber(value.pm10) &&
+  typeof value.pm10Unit === "string";
+
+const isStoredWeatherData = (data: Record<string, unknown>): boolean =>
+  STRING_FIELDS.every((field) => typeof data[field] === "string") &&
+  NUMBER_FIELDS.every((field) => isFiniteNumber(data[field])) &&
+  NULLABLE_NUMBER_FIELDS.every(
+    (field) => data[field] === null || isFiniteNumber(data[field]),
+  ) &&
+  typeof data.isDay === "boolean" &&
+  (data.countryCode === undefined || typeof data.countryCode === "string") &&
+  (data.coordinates === null || isCoordinates(data.coordinates)) &&
+  Array.isArray(data.administrative) &&
+  data.administrative.every((item) => typeof item === "string") &&
+  Array.isArray(data.dailyForecast) &&
+  data.dailyForecast.every(isDailyForecast) &&
+  (isNullish(data.airQuality) || isAirQuality(data.airQuality)) &&
+  (data.fetchedAt === undefined || isDateString(data.fetchedAt)) &&
+  (data.locationSource === undefined ||
+    data.locationSource === "search" ||
+    data.locationSource === "geolocation") &&
+  (isNullish(data.utcOffset) || typeof data.utcOffset === "string");
+
 /**
  * 驗證並解析 localStorage/sessionStorage 中儲存的天氣資料，格式不符時回傳 null。
  */
-export function parseWeatherPayload(
-  value: unknown,
-): { query: string; data: WeatherData; forecastDays: 7 | 14 } | null {
-  if (!isRecord(value)) return null;
-
-  const record = value as {
-    query?: unknown;
-    data?: unknown;
-    forecastDays?: unknown;
-  };
-  if (typeof record.query !== "string" || !isRecord(record.data)) {
-    return null;
-  }
-
-  const data = record.data as Partial<WeatherData>;
-  const optionalNumberFields: Array<keyof WeatherData> = [
-    "pressure",
-    "dailyHigh",
-    "dailyLow",
-  ];
-  const hasValidOptionalNumbers = optionalNumberFields.every(
-    (field) => isFiniteNumber(data[field]) || data[field] === null,
-  );
-  const hasValidCoordinates =
-    data.coordinates === null ||
-    (data.coordinates !== undefined &&
-      typeof data.coordinates === "object" &&
-      isFiniteNumber(data.coordinates.latitude) &&
-      isFiniteNumber(data.coordinates.longitude));
-  const hasValidAdministrative =
-    Array.isArray(data.administrative) &&
-    data.administrative.every((item) => typeof item === "string");
-  const hasValidDailyForecast =
-    Array.isArray(data.dailyForecast) &&
-    data.dailyForecast.every(
-      (item) =>
-        item &&
-        typeof item === "object" &&
-        typeof item.date === "string" &&
-        !Number.isNaN(Date.parse(`${item.date}T00:00:00`)) &&
-        isFiniteNumber(item.high) &&
-        isFiniteNumber(item.low),
-    );
-  const forecastLength = Array.isArray(data.dailyForecast)
-    ? data.dailyForecast.length
-    : 0;
-  const hasValidAirQuality =
-    data.airQuality === null ||
-    data.airQuality === undefined ||
-    (typeof data.airQuality === "object" &&
-      isFiniteNumber(data.airQuality.aqi) &&
-      typeof data.airQuality.aqiUnit === "string" &&
-      isFiniteNumber(data.airQuality.pm25) &&
-      typeof data.airQuality.pm25Unit === "string" &&
-      isFiniteNumber(data.airQuality.pm10) &&
-      typeof data.airQuality.pm10Unit === "string" &&
-      isDateString(data.airQuality.time));
-  const hasValidFetchedAt =
-    data.fetchedAt === undefined || isDateString(data.fetchedAt);
-  const hasValidLocationSource =
-    data.locationSource === undefined ||
-    data.locationSource === "search" ||
-    data.locationSource === "geolocation";
-
+export function parseWeatherPayload(value: unknown): WeatherSnapshot | null {
   if (
-    typeof data.location !== "string" ||
-    !hasValidAdministrative ||
-    typeof data.timezone !== "string" ||
-    typeof data.timezoneAbbreviation !== "string" ||
-    !isDateString(data.observationTime) ||
-    !isFiniteNumber(data.temperature) ||
-    typeof data.temperatureUnit !== "string" ||
-    !isFiniteNumber(data.apparentTemperature) ||
-    typeof data.apparentTemperatureUnit !== "string" ||
-    !isFiniteNumber(data.humidity) ||
-    typeof data.humidityUnit !== "string" ||
-    !isFiniteNumber(data.windSpeed) ||
-    typeof data.windSpeedUnit !== "string" ||
-    typeof data.pressureUnit !== "string" ||
-    !isFiniteNumber(data.precipitation) ||
-    typeof data.precipitationUnit !== "string" ||
-    !isFiniteNumber(data.uvIndex) ||
-    typeof data.uvIndexUnit !== "string" ||
-    !isFiniteNumber(data.weatherCode) ||
-    typeof data.isDay !== "boolean" ||
-    !hasValidOptionalNumbers ||
-    typeof data.dailyTemperatureUnit !== "string" ||
-    !hasValidDailyForecast ||
-    !hasValidCoordinates ||
-    !hasValidAirQuality ||
-    !hasValidFetchedAt ||
-    !hasValidLocationSource ||
-    (data.localTime !== null &&
-      data.localTime !== undefined &&
-      !isDateString(data.localTime)) ||
-    (data.utcOffset !== null &&
-      data.utcOffset !== undefined &&
-      typeof data.utcOffset !== "string") ||
-    (data.dayOfWeek !== null &&
-      data.dayOfWeek !== undefined &&
-      (typeof data.dayOfWeek !== "number" ||
-        !Number.isInteger(data.dayOfWeek) ||
-        data.dayOfWeek < 0 ||
-        data.dayOfWeek > 6))
+    !isRecord(value) ||
+    typeof value.query !== "string" ||
+    !isRecord(value.data) ||
+    !isStoredWeatherData(value.data)
   ) {
     return null;
   }
 
+  // Older cache records predate fetchedAt. Their legacy localTime is the best
+  // available timestamp; without one, mark the record as immediately stale.
+  const { localTime, ...stored } = value.data;
+  const data = stored as Partial<WeatherData> &
+    Pick<WeatherData, "dailyForecast">;
+  const legacyFetchedAt = isDateString(localTime)
+    ? localTime
+    : new Date(0).toISOString();
+
   return {
-    query: record.query,
+    query: value.query,
     forecastDays:
-      record.forecastDays === 7 || record.forecastDays === 14
-        ? record.forecastDays
-        : forecastLength > 7
+      value.forecastDays === 7 || value.forecastDays === 14
+        ? value.forecastDays
+        : data.dailyForecast.length > 7
           ? 14
           : 7,
     data: {
       ...data,
-      pressure: typeof data.pressure === "number" ? data.pressure : Number.NaN,
-      dailyHigh:
-        typeof data.dailyHigh === "number" ? data.dailyHigh : Number.NaN,
-      dailyLow: typeof data.dailyLow === "number" ? data.dailyLow : Number.NaN,
+      pressure: data.pressure ?? Number.NaN,
+      dailyHigh: data.dailyHigh ?? Number.NaN,
+      dailyLow: data.dailyLow ?? Number.NaN,
       airQuality: data.airQuality ?? null,
-      // Older cache records predate fetchedAt. Their legacy localTime is the
-      // best available timestamp; without one, mark it as immediately stale.
-      fetchedAt: isDateString(data.fetchedAt)
-        ? data.fetchedAt
-        : isDateString(data.localTime)
-          ? data.localTime
-          : new Date(0).toISOString(),
+      fetchedAt: data.fetchedAt ?? legacyFetchedAt,
       locationSource:
         data.locationSource === "geolocation" || data.location === "目前位置"
           ? "geolocation"
           : "search",
-      localTime: data.localTime ?? null,
       utcOffset: data.utcOffset ?? null,
-      dayOfWeek: data.dayOfWeek ?? null,
     } as WeatherData,
   };
 }
