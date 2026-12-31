@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isAbortError } from "../lib/async";
-import { searchLocations } from "../lib/weatherApi";
-import type { GeoApiLocation } from "../lib/weatherApi";
+import { searchLocations } from "../lib/geocoding";
+import type { GeoApiLocation } from "../types/openMeteo";
 
 const SUGGESTION_DELAY_MS = 350;
 

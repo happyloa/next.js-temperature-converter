@@ -16,7 +16,7 @@ interface WeatherChartProps {
   unit?: string;
 }
 
-// SVG and tooltip styles inherit theme changes directly from CSS.
+// 使用 CSS 變數，讓圖表與提示框直接跟隨主題變化。
 const colors = {
   grid: "var(--edge-subtle)",
   axisText: "var(--ink-subtle)",
@@ -41,7 +41,7 @@ const formatTickDate = (value: string) => {
 };
 
 /**
- * Weather trend chart showing the selected forecast range.
+ * 顯示所選預報天數的溫度趨勢圖。
  */
 export const WeatherChart: FC<WeatherChartProps> = ({ data, unit = "°C" }) => {
   if (data.length === 0) {

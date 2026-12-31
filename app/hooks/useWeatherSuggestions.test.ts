@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { searchLocations } from "../lib/weatherApi";
-import type { GeoApiLocation } from "../lib/weatherApi";
+import { searchLocations } from "../lib/geocoding";
+import type { GeoApiLocation } from "../types/openMeteo";
 import { useWeatherSuggestions } from "./useWeatherSuggestions";
 
-vi.mock("../lib/weatherApi", () => ({ searchLocations: vi.fn() }));
+vi.mock("../lib/geocoding", () => ({ searchLocations: vi.fn() }));
 
 const tokyo: GeoApiLocation = {
   name: "Tokyo",

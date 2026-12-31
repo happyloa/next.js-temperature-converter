@@ -1,26 +1,22 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  fetchAirQuality,
-  fetchForecast,
-  searchLocation,
-  searchLocations,
-} from "../lib/weatherApi";
+import { searchLocation, searchLocations } from "../lib/geocoding";
+import { fetchAirQuality, fetchForecast } from "../lib/weatherApi";
 import type {
   AirQualityApiResponse,
   ForecastApiResponse,
   GeoApiLocation,
-} from "../lib/weatherApi";
+} from "../types/openMeteo";
 import { buildWeatherData } from "../lib/weatherPayload";
-import {
-  useWeatherDashboard,
-  WEATHER_CACHE_TTL_MS,
-} from "./useWeatherDashboard";
+import { WEATHER_CACHE_TTL_MS } from "../lib/weatherStorage";
+import { useWeatherDashboard } from "./useWeatherDashboard";
 
 vi.mock("../lib/weatherApi", () => ({
   fetchAirQuality: vi.fn(),
   fetchForecast: vi.fn(),
+}));
+vi.mock("../lib/geocoding", () => ({
   searchLocation: vi.fn(),
   searchLocations: vi.fn(),
 }));

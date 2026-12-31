@@ -111,7 +111,7 @@ test("theme follows the system until the user picks one", async ({ page }) => {
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
-  // Let the media query change events run before asserting nothing changed.
+  // 先等 media query 的變更事件執行完，再確認主題沒有改變。
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(resolve)),
   );
@@ -281,7 +281,7 @@ test("weather interactions keep the typed text and keyboard focus", async ({
   await expect(fourteenDays).toHaveAttribute("aria-checked", "true");
   await expect(fourteenDays).toBeFocused();
 
-  // The visually hidden forecast table must not extend the page.
+  // 視覺上隱藏的預報表格不可撐高頁面。
   const blankSpace = await page.evaluate(() => {
     const footer = document.querySelector("body > footer");
     if (!footer) return Number.NaN;
@@ -358,7 +358,7 @@ async function expectPageNotToOverflow(page: Page) {
 }
 
 async function expectNoSeriousAccessibilityViolations(page: Page) {
-  // Theme attributes update before the browser paints inherited colors.
+  // 主題屬性會先更新，瀏覽器之後才繪製繼承的顏色。
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {

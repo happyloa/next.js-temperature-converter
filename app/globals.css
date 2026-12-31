@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Test strings are not UI classes; keep them out of the generated CSS. */
+/* 測試中的字串不是介面用的 class，不要產生對應的 CSS。 */
 @source not "./**/*.test.{ts,tsx}";
 @source not "../e2e";
 
@@ -28,7 +28,7 @@
   --text-2xl--line-height: 1.3;
 }
 
-/* Tokens that point at runtime theme variables must be inlined. */
+/* 指向執行期主題變數的 token 必須使用 inline。 */
 @theme inline {
   --font-mono: var(--font-sans);
   --color-canvas: var(--canvas);
@@ -98,7 +98,7 @@
   html {
     max-width: 100%;
     overflow-x: clip;
-    /* Keep skip-link targets and focused controls clear of the sticky header. */
+    /* 避免跳至內容的目標與取得焦點的元件被固定頁首遮住。 */
     scroll-padding-top: 5.5rem;
     font-size: 16px;
     scrollbar-width: thin;

@@ -97,7 +97,7 @@ describe("useHistoryStore", () => {
 
     storeFromOtherTab(null);
     expect(result.current.history).toEqual([]);
-    // Synced content must not be written back, or tabs would fight each other.
+    // 同步來的內容不可回寫，否則分頁會互相覆蓋。
     expect(localStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
     act(() => result.current.addHistoryEntry(createEntry("3")));
     expect(storedIds()).toEqual(["3"]);

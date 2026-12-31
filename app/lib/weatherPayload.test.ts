@@ -4,7 +4,7 @@ import type {
   AirQualityApiResponse,
   ForecastApiResponse,
   GeoApiLocation,
-} from "./weatherApi";
+} from "../types/openMeteo";
 import {
   buildWeatherData,
   mergeWeatherForecast,

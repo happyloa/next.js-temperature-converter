@@ -36,9 +36,9 @@ export type WeatherData = {
   } | null;
   timezone: string;
   timezoneAbbreviation: string;
-  /** ISO timestamp for when this client successfully received the forecast. */
+  /** 此裝置成功取得預報的時間（ISO 格式）。 */
   fetchedAt: string;
-  /** Controls storage scope for the last viewed location. */
+  /** 決定最後查看的地點要保存在哪個 storage。 */
   locationSource: WeatherLocationSource;
   temperature: number;
   temperatureUnit: string;
