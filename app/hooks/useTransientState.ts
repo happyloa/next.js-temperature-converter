@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** A repeated notification restarts its timeout, including the same value. */
+/** 顯示一段時間後自動恢復的狀態；重複觸發會重新計時，即使值相同。 */
 export function useTransientState<T>(initialValue: T, duration = 2000) {
   const [notification, setNotification] = useState<{ value: T } | null>(null);
   const show = useCallback((value: T) => setNotification({ value }), []);

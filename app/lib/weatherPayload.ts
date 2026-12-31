@@ -9,7 +9,7 @@ import type {
   AirQualityApiResponse,
   ForecastApiResponse,
   GeoApiLocation,
-} from "./weatherApi";
+} from "../types/openMeteo";
 
 /**
  * 將地理與天氣 API 的原始回應整理成畫面使用的 WeatherData；
@@ -207,8 +207,7 @@ export function parseWeatherPayload(value: unknown): WeatherSnapshot | null {
     return null;
   }
 
-  // Older cache records predate fetchedAt. Their legacy localTime is the best
-  // available timestamp; without one, mark the record as immediately stale.
+  // 較舊的快取沒有 fetchedAt，改用當時的 localTime；兩者都沒有就視為已過期。
   const { localTime, ...stored } = value.data;
   const data = stored as Partial<WeatherData> &
     Pick<WeatherData, "dailyForecast">;

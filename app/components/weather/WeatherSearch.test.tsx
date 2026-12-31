@@ -62,7 +62,7 @@ describe("WeatherSearch keyboard interaction", () => {
     const { rerender } = render(<WeatherSearch {...props} />);
     const input = screen.getByRole("combobox", { name: "搜尋全球城市" });
 
-    // fireEvent returns false when the default action was prevented.
+    // 預設行為被阻止時，fireEvent 會回傳 false。
     expect(fireEvent.keyDown(input, { key: "Escape" })).toBe(false);
     expect(props.setSuggestionsOpen).toHaveBeenCalledWith(false);
 

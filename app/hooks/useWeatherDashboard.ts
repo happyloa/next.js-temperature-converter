@@ -9,36 +9,35 @@ import {
 } from "react";
 import type { FormEvent } from "react";
 
+import { isAbortError } from "../lib/async";
+import { searchLocation } from "../lib/geocoding";
 import {
   getGeolocationErrorMessage,
   requestCurrentPosition,
 } from "../lib/geolocation";
-import { isAbortError } from "../lib/async";
+import { WeatherApiError } from "../lib/openMeteoClient";
 import { toTraditionalPlaces } from "../lib/placeNames";
-import { readWithFallback, writeWithFallback } from "../lib/storage";
-import {
-  fetchAirQuality,
-  fetchForecast,
-  searchLocation,
-} from "../lib/weatherApi";
-import type { GeoApiLocation } from "../lib/weatherApi";
+import { fetchAirQuality, fetchForecast } from "../lib/weatherApi";
 import {
   buildWeatherData,
   mergeWeatherForecast,
-  parseWeatherPayload,
   toAirQuality,
 } from "../lib/weatherPayload";
-import type {
-  ForecastDays,
-  WeatherData,
-  WeatherLocationSource,
-  WeatherSnapshot,
-} from "../types/weather";
+import {
+  getCacheRemainingMs,
+  getStoredLocation,
+  restoreWeather,
+} from "../lib/weatherStorage";
+import type { AirQualityApiResponse, GeoApiLocation } from "../types/openMeteo";
+import type { ForecastDays, WeatherLocationSource } from "../types/weather";
+import { useLatestOperation } from "./useLatestOperation";
+import { useWeatherSnapshot } from "./useWeatherSnapshot";
 import { useWeatherSuggestions } from "./useWeatherSuggestions";
 
-const WEATHER_STORAGE_KEY = "weather-dashboard-state";
 const GENERIC_WEATHER_ERROR = "無法取得天氣資訊，請稍後再試。";
-export const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
+
+/** 進行中的操作；同一時間只會有一個。 */
+type Activity = "weather" | "forecast-days" | "geolocation";
 
 /** 錯誤訊息的「重試」需要重做的操作。 */
 type FailedAction =
@@ -46,64 +45,49 @@ type FailedAction =
   | { kind: "geolocation" }
   | { kind: "forecast-days"; days: ForecastDays };
 
+/** 查詢的地點；location 為 null 時需以文字搜尋。 */
+type WeatherTarget = {
+  location: GeoApiLocation | null;
+  source: WeatherLocationSource;
+};
+
+const SEARCH_TARGET: WeatherTarget = { location: null, source: "search" };
+
 const getRequestErrorMessage = (error: unknown): string =>
-  error instanceof Error && error.name === "WeatherApiError"
-    ? error.message
-    : GENERIC_WEATHER_ERROR;
+  error instanceof WeatherApiError ? error.message : GENERIC_WEATHER_ERROR;
 
-const getCacheRemainingMs = (fetchedAt: string): number => {
-  const fetchedAtMs = Date.parse(fetchedAt);
-  if (Number.isNaN(fetchedAtMs)) return 0;
-  return Math.max(0, WEATHER_CACHE_TTL_MS - (Date.now() - fetchedAtMs));
-};
-
-const getStoredLocation = (data: WeatherData): GeoApiLocation | null => {
-  if (!data.coordinates) return null;
-  return {
-    // The cached display name already includes the country, when available.
-    name: data.location,
-    country_code: data.countryCode,
-    latitude: data.coordinates.latitude,
-    longitude: data.coordinates.longitude,
-    timezone: data.timezone,
-    admin1: data.administrative[0],
-    admin2: data.administrative[1],
-    admin3: data.administrative[2],
-  };
-};
-
-const clearLocalWeatherCache = () => {
-  try {
-    window.localStorage.removeItem(WEATHER_STORAGE_KEY);
-  } catch {
-    // A strict privacy mode may disallow access. Never fall back to local
-    // storage for a current-location result.
-  }
-};
+/** 舊版快取的地名可能是簡體，已知地點也一併轉換。 */
+const resolveLocation = async (
+  query: string,
+  location: GeoApiLocation | null,
+  signal: AbortSignal,
+): Promise<GeoApiLocation> =>
+  location
+    ? (await toTraditionalPlaces([location]))[0]
+    : searchLocation(query, signal);
 
 export function useWeatherDashboard(defaultQuery: string) {
   const [weatherQuery, setWeatherQuery] = useState(defaultQuery);
-  const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   // 掛載後一定會載入或還原快取，因此預先渲染的內容就顯示載入狀態。
-  const [weatherLoading, setWeatherLoading] = useState(true);
-  const [forecastLoading, setForecastLoading] = useState(false);
+  const [activity, setActivity] = useState<Activity | null>("weather");
   const [weatherError, setWeatherError] = useState<string | null>(null);
-  const [forecastDays, setForecastDaysState] = useState<ForecastDays>(7);
-  const [geolocating, setGeolocating] = useState(false);
-  const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
-  // 記錄已過期的是哪一份資料，換成新資料後就自動不算過期。
-  const [expiredFetchedAt, setExpiredFetchedAt] = useState<string | null>(null);
   const [weatherStatus, setWeatherStatus] = useState("");
+  const [suggestionsEnabled, setSuggestionsEnabled] = useState(false);
 
-  const requestControllerRef = useRef<AbortController | null>(null);
-  const airQualityControllerRef = useRef<AbortController | null>(null);
-  // 預報與空氣品質會各自完成，合併時需以最新結果為基礎。
-  const latestWeatherRef = useRef<WeatherSnapshot | null>(null);
+  const targetRef = useRef<WeatherTarget>(SEARCH_TARGET);
   const failedActionRef = useRef<FailedAction>({ kind: "weather" });
-  const cacheRefreshTimerRef = useRef<number | null>(null);
-  const operationIdRef = useRef(0);
-  const lastLocationRef = useRef<GeoApiLocation | null>(null);
-  const locationSourceRef = useRef<WeatherLocationSource>("search");
+  const airQualityControllerRef = useRef<AbortController | null>(null);
+
+  const beginOperation = useLatestOperation();
+  const {
+    weatherData,
+    weatherStale,
+    forecastDays,
+    setForecastDays,
+    latestWeatherRef,
+    showWeather,
+    commitWeather,
+  } = useWeatherSnapshot();
   const {
     suggestions,
     suggestionsLoading,
@@ -111,29 +95,15 @@ export function useWeatherDashboard(defaultQuery: string) {
     setSuggestionsOpen,
   } = useWeatherSuggestions(weatherQuery, suggestionsEnabled);
 
-  const persistWeather = useCallback((payload: WeatherSnapshot) => {
-    const isCurrentLocation = payload.data.locationSource === "geolocation";
-    if (isCurrentLocation) clearLocalWeatherCache();
-
-    const succeededWith = writeWithFallback(
-      WEATHER_STORAGE_KEY,
-      JSON.stringify(payload),
-      isCurrentLocation ? "session" : "local",
-      { allowFallback: !isCurrentLocation },
-    );
-    if (!succeededWith && isCurrentLocation) {
-      console.warn("Current location is available only for this view.");
-    }
-  }, []);
-
-  const commitWeather = useCallback(
-    (snapshot: WeatherSnapshot) => {
-      latestWeatherRef.current = snapshot;
-      setWeatherData(snapshot.data);
-      setForecastDaysState(snapshot.forecastDays);
-      persistWeather(snapshot);
+  /** 取代進行中的操作並清除先前的訊息；null 表示只取消，不開始新的操作。 */
+  const startActivity = useCallback(
+    (next: Activity | null): AbortSignal => {
+      setActivity(next);
+      setWeatherError(null);
+      setWeatherStatus("");
+      return beginOperation();
     },
-    [persistWeather],
+    [beginOperation],
   );
 
   const reportFailure = useCallback((message: string, action: FailedAction) => {
@@ -141,70 +111,59 @@ export function useWeatherDashboard(defaultQuery: string) {
     setWeatherError(message);
   }, []);
 
-  const cancelActiveRequest = useCallback(() => {
-    if (cacheRefreshTimerRef.current !== null) {
-      window.clearTimeout(cacheRefreshTimerRef.current);
-      cacheRefreshTimerRef.current = null;
-    }
-    operationIdRef.current += 1;
-    requestControllerRef.current?.abort();
-    requestControllerRef.current = null;
-    setWeatherStatus("");
-  }, []);
+  const closeSuggestions = useCallback(() => {
+    setSuggestionsEnabled(false);
+    setSuggestionsOpen(false);
+  }, [setSuggestionsOpen]);
 
-  const beginRequest = useCallback(() => {
-    cancelActiveRequest();
-    const controller = new AbortController();
-    requestControllerRef.current = controller;
-    return { controller, operationId: operationIdRef.current };
-  }, [cancelActiveRequest]);
-
-  const invalidateActiveOperation = () => {
-    cancelActiveRequest();
-    setWeatherLoading(false);
-    setForecastLoading(false);
-    setGeolocating(false);
-  };
+  const applyAirQuality = useCallback(
+    async (
+      request: Promise<AirQualityApiResponse | null>,
+      signal: AbortSignal,
+    ) => {
+      try {
+        const airQuality = await request;
+        const latest = latestWeatherRef.current;
+        if (!airQuality || !latest || signal.aborted) return;
+        commitWeather({
+          ...latest,
+          data: { ...latest.data, airQuality: toAirQuality(airQuality) },
+        });
+      } catch (error) {
+        if (!signal.aborted && !isAbortError(error)) {
+          console.error("fetchAirQuality", error);
+        }
+      }
+    },
+    [commitWeather, latestWeatherRef],
+  );
 
   const fetchWeather = useCallback(
-    async (
-      query: string,
-      days: ForecastDays,
-      providedLocation?: GeoApiLocation,
-      locationSource: WeatherLocationSource = "search",
-    ) => {
+    async (query: string, days: ForecastDays, target = SEARCH_TARGET) => {
       const trimmed = query.trim();
       if (!trimmed) {
         reportFailure("請輸入地點名稱", { kind: "weather" });
-        setWeatherLoading(false);
+        setActivity((current) => (current === "weather" ? null : current));
         return;
       }
 
-      const { controller, operationId } = beginRequest();
-      const { signal } = controller;
-      const isCurrent = () =>
-        operationIdRef.current === operationId && !signal.aborted;
+      const signal = startActivity("weather");
       // 獨立的控制器：切換預報天數或輸入文字不應中斷空氣品質請求。
       const airQualityController = new AbortController();
       let committed = false;
-
-      setWeatherLoading(true);
-      setForecastLoading(false);
-      setGeolocating(false);
-      setWeatherError(null);
-      setSuggestionsEnabled(false);
-      setSuggestionsOpen(false);
-      locationSourceRef.current = locationSource;
-      lastLocationRef.current = providedLocation ?? null;
+      closeSuggestions();
+      targetRef.current = target;
 
       try {
-        // 舊版快取的地名可能是簡體，重新載入時一併轉換。
-        const location = providedLocation
-          ? (await toTraditionalPlaces([providedLocation]))[0]
-          : await searchLocation(trimmed, signal);
-        if (!isCurrent()) return;
-        // Preserve the resolved city even if its forecast request fails.
-        lastLocationRef.current = location;
+        const location = await resolveLocation(
+          trimmed,
+          target.location,
+          signal,
+        );
+        if (signal.aborted) return;
+        // 先記住找到的城市，預報失敗後重試就不必再搜尋一次。
+        targetRef.current = { ...target, location };
+
         const forecastRequest = fetchForecast(
           location.latitude,
           location.longitude,
@@ -212,154 +171,90 @@ export function useWeatherDashboard(defaultQuery: string) {
           days,
           signal,
         );
-        // Air quality only needs coordinates, so request it alongside the
-        // forecast. It is applied only after the forecast succeeds.
+        // 空氣品質只需要座標，因此與預報同時請求，但等預報成功後才套用。
         const airQualityRequest = fetchAirQuality(
           location.latitude,
           location.longitude,
           airQualityController.signal,
         );
-        // A failed forecast leaves this promise unused.
+        // 預報失敗時不會有人處理這個 Promise，避免產生未處理的錯誤。
         airQualityRequest.catch(() => null);
         const forecast = await forecastRequest;
+        if (signal.aborted) return;
 
-        if (!isCurrent()) return;
-
-        const nextData = buildWeatherData(location, forecast, {
-          fetchedAt: new Date().toISOString(),
-          locationSource,
+        const data = buildWeatherData(location, forecast, {
+          locationSource: target.source,
         });
         committed = true;
         airQualityControllerRef.current?.abort();
         airQualityControllerRef.current = airQualityController;
         setWeatherQuery(trimmed);
-        setWeatherStatus(`${nextData.location} 天氣資料已更新`);
-        commitWeather({ query: trimmed, data: nextData, forecastDays: days });
-
-        void airQualityRequest
-          .then((airQuality) => {
-            const latest = latestWeatherRef.current;
-            if (!airQuality || !latest || airQualityController.signal.aborted) {
-              return;
-            }
-            commitWeather({
-              ...latest,
-              data: { ...latest.data, airQuality: toAirQuality(airQuality) },
-            });
-          })
-          .catch((error) => {
-            if (!airQualityController.signal.aborted && !isAbortError(error)) {
-              console.error("fetchAirQuality", error);
-            }
-          });
+        setWeatherStatus(`${data.location} 天氣資料已更新`);
+        commitWeather({ query: trimmed, data, forecastDays: days });
+        void applyAirQuality(airQualityRequest, airQualityController.signal);
       } catch (error) {
-        if (!isCurrent() || isAbortError(error)) return;
+        if (signal.aborted || isAbortError(error)) return;
         console.error("fetchWeather", error);
         reportFailure(getRequestErrorMessage(error), { kind: "weather" });
       } finally {
         if (!committed) airQualityController.abort();
-        if (isCurrent()) setWeatherLoading(false);
-        if (requestControllerRef.current === controller) {
-          requestControllerRef.current = null;
-        }
+        if (!signal.aborted) setActivity(null);
       }
     },
-    [beginRequest, commitWeather, reportFailure, setSuggestionsOpen],
+    [
+      applyAirQuality,
+      closeSuggestions,
+      commitWeather,
+      reportFailure,
+      startActivity,
+    ],
   );
 
+  // 還原快取並排定首次載入；使用者在那之前開始其他操作時，排定的載入會取消。
   useEffect(() => {
-    const restored = readWithFallback(
-      WEATHER_STORAGE_KEY,
-      parseWeatherPayload,
-      "session",
-    );
-    const initialQuery = restored?.data.query ?? defaultQuery;
-    const initialDays = restored?.data.forecastDays ?? 7;
-    const initialSource = restored?.data.data.locationSource ?? "search";
-    const initialLocation = restored
-      ? getStoredLocation(restored.data.data)
-      : null;
+    const restored = restoreWeather();
     const refreshDelay = restored
-      ? getCacheRemainingMs(restored.data.data.fetchedAt)
+      ? getCacheRemainingMs(restored.data.fetchedAt)
       : 0;
-    if (restored) {
-      startTransition(() => {
-        setWeatherQuery(restored.data.query);
-        setWeatherData(restored.data.data);
-        setForecastDaysState(restored.data.forecastDays);
-        if (refreshDelay === 0) {
-          setExpiredFetchedAt(restored.data.data.fetchedAt);
+    const target: WeatherTarget = restored
+      ? {
+          location: getStoredLocation(restored.data),
+          source: restored.data.locationSource,
         }
-        if (refreshDelay > 0) setWeatherLoading(false);
+      : SEARCH_TARGET;
+    if (restored) {
+      targetRef.current = target;
+      startTransition(() => {
+        setWeatherQuery(restored.query);
+        showWeather(restored);
+        if (refreshDelay > 0) setActivity(null);
       });
-      latestWeatherRef.current = restored.data;
-      lastLocationRef.current = initialLocation;
-      locationSourceRef.current = initialSource;
-
-      // Migrate legacy current-location records out of localStorage. If
-      // sessionStorage is unavailable, discard the old persistent copy rather
-      // than retaining a precise location beyond the session.
-      if (initialSource === "geolocation" && restored.name === "local") {
-        persistWeather(restored.data);
-      }
     }
 
-    const initialRequest = window.setTimeout(() => {
+    const signal = beginOperation();
+    const timer = window.setTimeout(() => {
       void fetchWeather(
-        initialQuery,
-        initialDays,
-        initialLocation ?? undefined,
-        initialSource,
+        restored?.query ?? defaultQuery,
+        restored?.forecastDays ?? 7,
+        target,
       );
     }, refreshDelay);
-    cacheRefreshTimerRef.current = initialRequest;
+    const cancelInitialRequest = () => window.clearTimeout(timer);
+    signal.addEventListener("abort", cancelInitialRequest, { once: true });
+    return cancelInitialRequest;
+  }, [beginOperation, defaultQuery, fetchWeather, showWeather]);
 
-    return () => {
-      window.clearTimeout(initialRequest);
-      if (cacheRefreshTimerRef.current === initialRequest) {
-        cacheRefreshTimerRef.current = null;
-      }
-    };
-  }, [defaultQuery, fetchWeather, persistWeather]);
-
-  // 資料超過快取時效後標示為過期；不自動重新載入，以免蓋掉使用者的輸入。
-  const fetchedAt = weatherData?.fetchedAt;
-  const weatherStale =
-    fetchedAt !== undefined && fetchedAt === expiredFetchedAt;
-  useEffect(() => {
-    if (!fetchedAt) return;
-    const timer = window.setTimeout(
-      () => setExpiredFetchedAt(fetchedAt),
-      getCacheRemainingMs(fetchedAt),
-    );
-    return () => window.clearTimeout(timer);
-  }, [fetchedAt]);
-
-  useEffect(
-    () => () => {
-      operationIdRef.current += 1;
-      airQualityControllerRef.current?.abort();
-      requestControllerRef.current?.abort();
-    },
-    [],
-  );
+  useEffect(() => () => airQualityControllerRef.current?.abort(), []);
 
   const handleWeatherQueryChange = (value: string) => {
-    invalidateActiveOperation();
-    locationSourceRef.current = "search";
-    lastLocationRef.current = null;
+    startActivity(null);
+    targetRef.current = SEARCH_TARGET;
     setWeatherQuery(value);
-    setWeatherError(null);
     setSuggestionsEnabled(true);
   };
 
   const reloadWeather = () => {
-    void fetchWeather(
-      weatherQuery,
-      forecastDays,
-      lastLocationRef.current ?? undefined,
-      locationSourceRef.current,
-    );
+    void fetchWeather(weatherQuery, forecastDays, targetRef.current);
   };
 
   const handleWeatherSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -374,36 +269,32 @@ export function useWeatherDashboard(defaultQuery: string) {
 
   const handleSuggestionSelect = (location: GeoApiLocation) => {
     setWeatherQuery(location.name);
-    void fetchWeather(location.name, forecastDays, location);
+    void fetchWeather(location.name, forecastDays, {
+      location,
+      source: "search",
+    });
   };
 
   const handleForecastDaysChange = async (days: ForecastDays) => {
     if (days === forecastDays) return;
     const current = latestWeatherRef.current;
     if (!current?.data.coordinates) {
-      setForecastDaysState(days);
+      setForecastDays(days);
       return;
     }
 
-    const { controller, operationId } = beginRequest();
-    const isCurrent = () =>
-      operationIdRef.current === operationId && !controller.signal.aborted;
-    setWeatherLoading(false);
-    setForecastLoading(true);
-    setGeolocating(false);
-    setWeatherError(null);
-
+    const signal = startActivity("forecast-days");
     try {
       const forecast = await fetchForecast(
         current.data.coordinates.latitude,
         current.data.coordinates.longitude,
         current.data.timezone || "auto",
         days,
-        controller.signal,
+        signal,
       );
-      if (!isCurrent()) return;
+      if (signal.aborted) return;
 
-      // Air quality may have arrived while this request was pending.
+      // 等待期間空氣品質可能已經更新，因此以最新資料合併。
       const latest = latestWeatherRef.current ?? current;
       commitWeather({
         ...latest,
@@ -411,19 +302,13 @@ export function useWeatherDashboard(defaultQuery: string) {
         forecastDays: days,
       });
     } catch (error) {
-      if (isCurrent() && !isAbortError(error)) {
-        reportFailure("無法更新預報天數，目前仍顯示先前資料。", {
-          kind: "forecast-days",
-          days,
-        });
-      }
+      if (signal.aborted || isAbortError(error)) return;
+      reportFailure("無法更新預報天數，目前仍顯示先前資料。", {
+        kind: "forecast-days",
+        days,
+      });
     } finally {
-      if (isCurrent()) {
-        setForecastLoading(false);
-        if (requestControllerRef.current === controller) {
-          requestControllerRef.current = null;
-        }
-      }
+      if (!signal.aborted) setActivity(null);
     }
   };
 
@@ -433,37 +318,26 @@ export function useWeatherDashboard(defaultQuery: string) {
       return;
     }
 
-    invalidateActiveOperation();
-    operationIdRef.current += 1;
-    const geolocationOperationId = operationIdRef.current;
-    setGeolocating(true);
-    setWeatherError(null);
-    setSuggestionsEnabled(false);
-    setSuggestionsOpen(false);
-
+    const signal = startActivity("geolocation");
+    closeSuggestions();
     try {
-      const position = await requestCurrentPosition(navigator.geolocation);
-      if (operationIdRef.current !== geolocationOperationId) return;
+      const { coords } = await requestCurrentPosition(navigator.geolocation);
+      if (signal.aborted) return;
 
-      const { latitude, longitude } = position.coords;
       const location: GeoApiLocation = {
         name: "目前位置",
-        latitude,
-        longitude,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
       };
-      setGeolocating(false);
       setWeatherQuery(location.name);
-      void fetchWeather(location.name, forecastDays, location, "geolocation");
+      void fetchWeather(location.name, forecastDays, {
+        location,
+        source: "geolocation",
+      });
     } catch (error) {
-      if (operationIdRef.current === geolocationOperationId) {
-        reportFailure(getGeolocationErrorMessage(error), {
-          kind: "geolocation",
-        });
-      }
-    } finally {
-      if (operationIdRef.current === geolocationOperationId) {
-        setGeolocating(false);
-      }
+      if (signal.aborted) return;
+      reportFailure(getGeolocationErrorMessage(error), { kind: "geolocation" });
+      setActivity(null);
     }
   };
 
@@ -479,17 +353,17 @@ export function useWeatherDashboard(defaultQuery: string) {
     weatherQuery,
     weatherData,
     weatherStale,
-    weatherLoading,
+    weatherLoading: activity === "weather",
     weatherError,
     weatherStatus,
-    forecastLoading,
+    forecastLoading: activity === "forecast-days",
     retryWeather,
     handleWeatherQueryChange,
     handleWeatherSubmit,
     handleWeatherPreset,
     handleSuggestionSelect,
     handleGeolocate,
-    geolocating,
+    geolocating: activity === "geolocation",
     forecastDays,
     setForecastDays: handleForecastDaysChange,
     suggestions,

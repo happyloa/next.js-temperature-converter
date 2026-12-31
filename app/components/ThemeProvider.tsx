@@ -36,7 +36,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.hydrated = "true";
     startTransition(() => setThemeState(initialTheme));
 
-    // Until the user picks a theme, keep following OS-level changes.
+    // 使用者手動選擇主題之前，持續跟隨系統設定。
     const media = getSystemThemeQuery();
     const handleSystemChange = (event: MediaQueryListEvent) => {
       if (readStoredTheme()) return;
@@ -55,7 +55,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
     } catch {
-      // The selected theme still applies for the current session.
+      // 無法儲存時，所選主題在這次瀏覽仍然有效。
     }
   }, [theme]);
 

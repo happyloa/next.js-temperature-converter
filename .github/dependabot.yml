@@ -5,12 +5,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Wait before adopting fresh releases; majors get longer to surface regressions.
+    # 新版本先觀察幾天再採用；主要版本較可能有問題，因此等更久。
     cooldown:
       default-days: 3
       semver-major-days: 7
     groups:
-      # Major updates stay in separate pull requests for individual review.
+      # 主要版本更新不併入群組，各自開 PR 以便逐一檢查。
       npm-minor-and-patch:
         update-types: [minor, patch]
 

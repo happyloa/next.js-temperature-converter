@@ -96,7 +96,7 @@ describe("temperature conversion", () => {
     ["1,234.57 °C", "1234.57"],
     ["25℃", "25"],
     ["10²", "10²"],
-    // Ambiguous or mismatched text stays invalid instead of being guessed.
+    // 語意不明或單位不符的文字維持無效，不自行猜測。
     ["1,5", "1,5"],
     ["25 °F", "25 °F"],
   ])("normalizes pasted input %j to %j", (text, expected) => {

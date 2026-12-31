@@ -7,7 +7,7 @@ import { LoaderCircle, LocateFixed, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { ui } from "../../lib/uiStyles";
 import { WEATHER_PRESETS } from "../../lib/weather";
-import type { GeoApiLocation } from "../../lib/weatherApi";
+import type { GeoApiLocation } from "../../types/openMeteo";
 
 type WeatherSearchProps = {
   query: string;

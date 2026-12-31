@@ -44,5 +44,5 @@ CI 會執行 `npm audit`、`npm run check` 與正式建置的 E2E，任何等級
 
 - `app/`：頁面、metadata 路由、錯誤頁與 404
 - `app/components/`、`app/hooks/`：介面元件與互動狀態
-- `app/lib/`：溫標公式、Open-Meteo 用戶端、資料驗證、儲存與主題
+- `app/lib/`：溫標公式、Open-Meteo 用戶端、地名搜尋、資料驗證、儲存與主題
 - `e2e/`：Playwright 測試；單元測試與原始碼放在一起

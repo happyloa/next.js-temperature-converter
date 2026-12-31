@@ -13,8 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#ffffff",
     lang: "zh-TW",
     categories: ["utilities", "weather", "productivity"],
-    // The artwork is full-bleed with its glyph inside the maskable safe zone,
-    // so the same images serve both purposes.
+    // 圖示滿版且圖案位於 maskable 安全區內，因此同一張圖可兼作兩種用途。
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

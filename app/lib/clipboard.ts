@@ -4,7 +4,7 @@ export async function copyText(text: string): Promise<void> {
       await navigator.clipboard.writeText(text);
       return;
     } catch {
-      // Permission and browser-policy failures can still use the legacy path.
+      // 權限或瀏覽器政策造成的失敗，仍可改用下方的舊式做法。
     }
   }
 

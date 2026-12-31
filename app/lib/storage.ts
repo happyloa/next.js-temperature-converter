@@ -4,9 +4,8 @@ type NamedStorage = { name: StorageName; storage: Storage };
 
 type StorageWriteOptions = {
   /**
-   * When false, never fall back to the other storage area. This is useful for
-   * short-lived or privacy-sensitive data such as the browser's current
-   * location.
+   * 設為 false 時不改用另一個 storage，適合使用者所在位置這類
+   * 短期或涉及隱私的資料。
    */
   allowFallback?: boolean;
 };
@@ -98,7 +97,7 @@ export function writeWithFallback(
         try {
           alternative.storage.removeItem(key);
         } catch {
-          // The successful storage remains authoritative even if cleanup fails.
+          // 即使清除失敗，仍以寫入成功的 storage 為準。
         }
       }
       return name;
